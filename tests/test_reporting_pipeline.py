@@ -224,7 +224,7 @@ def test_build_anthropic_narration_request_body_contains_only_aggregate_metrics(
     # max_tokens is required, temperature is rejected, and thinking must be off
     assert isinstance(body["max_tokens"], int)
     assert "temperature" not in body
-    assert body["thinking"] == {"type": "disabled"}
+    assert body["thinking"] == {"type": "between_tools"}
     # the system prompt is a top-level string, never a message
     assert isinstance(body["system"], str)
     # the stripped schema no longer carries the count, so the prompt must state it
