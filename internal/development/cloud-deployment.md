@@ -1,6 +1,6 @@
 # Cloud Deployment
 
-This guide documents the current cloud delivery contract around the existing `pipeline` CLI.
+This guide documents the current cloud delivery contracts around the existing `pipeline` CLI and Azure SQL foundation.
 
 ## Scope
 
@@ -9,7 +9,8 @@ The repo currently supports:
 - one deployment-neutral container image built around the existing `pipeline` CLI
 - cloud artifact mirroring for curated, report, site, and diagnostics outputs
 - BigQuery as a downstream mirror with explicit private and public dataset boundaries
-- Terraform-managed GCP infrastructure for Cloud Run Jobs, Cloud Storage, BigQuery, IAM, and Cloud Scheduler
+- Terraform-managed Azure SQL foundation for the application data store
+- Existing GCP Cloud Run delivery path; GCP Terraform teardown remains separate
 - cloud validation that reuses the existing pipeline contract rather than introducing a second orchestration path
 
 GitHub Pages remains the active public site. Cloud outputs mirror the current pipeline artifacts for release validation, retention, and future hosting cutover work.
@@ -36,11 +37,18 @@ The existing report runtime variables still apply inside the containerized pipel
 python -m pip install -e ".[dev,cloud]"
 docker build -t mx-jobs-insights-pipeline .
 terraform -chdir=infra/terraform fmt -check
+terraform -chdir=infra/terraform init -backend=false
 terraform -chdir=infra/terraform validate
 gcloud run jobs execute mx-jobs-insights-pipeline --region <region>
 ```
 
-Developer validation should use local Application Default Credentials. Cloud execution should use workload identity or service-account bindings, not committed keys.
+Azure foundation validation requires `az login`, an active subscription, and the documented `TF_VAR_` inputs. The apply operator IP must match the machine's public IPv4 address. GCP execution should use local Application Default Credentials or workload identity/service-account bindings, not committed keys.
+
+## Azure SQL Foundation
+
+The active Terraform root provisions the resource group, serverless SQL database, Azure-services firewall rule, operator firewall rule, and contained database users. It generates sensitive app/read-only credentials and connection strings in local state.
+
+After apply, enable the Azure SQL Database free offer manually in the Azure Portal and select auto-pause on exhaustion. Store the resulting connection strings in `AZURE_SQL_APP_CONNECTION_STRING` and `AZURE_SQL_READONLY_CONNECTION_STRING` GitHub secrets.
 
 ## Release Contract
 

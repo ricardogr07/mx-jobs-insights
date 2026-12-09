@@ -1,44 +1,65 @@
-output "artifact_registry_repository" {
-  value       = google_artifact_registry_repository.pipeline.name
-  description = "Artifact Registry repository name."
+output "azure_resource_group_name" {
+  value       = azurerm_resource_group.main.name
+  description = "Azure resource group name."
 }
 
-output "artifact_registry_repository_uri" {
-  value       = local.artifact_registry_repository
-  description = "Docker image registry URI for the pipeline container."
+output "azure_sql_server_fqdn" {
+  value       = azurerm_mssql_server.main.fully_qualified_domain_name
+  description = "Azure SQL server fully qualified domain name."
 }
 
-output "gcs_bucket_name" {
-  value       = google_storage_bucket.mirrors.name
-  description = "Bucket used for curated, report, site, and diagnostic mirrors."
+output "azure_sql_database_name" {
+  value       = azurerm_mssql_database.main.name
+  description = "Azure SQL database name."
 }
 
-output "bigquery_private_dataset" {
-  value       = google_bigquery_dataset.private.dataset_id
-  description = "Private dataset id."
+output "azure_sql_admin_login" {
+  value       = var.azure_sql_admin_login
+  description = "Azure SQL administrator login name."
 }
 
-output "bigquery_public_dataset" {
-  value       = google_bigquery_dataset.public.dataset_id
-  description = "Public dataset id."
+output "azure_sql_app_login" {
+  value       = var.azure_sql_app_login
+  description = "Read-write contained database user name."
 }
 
-output "cloud_run_job_name" {
-  value       = google_cloud_run_v2_job.pipeline.name
-  description = "Cloud Run Job name."
+output "azure_sql_readonly_login" {
+  value       = var.azure_sql_readonly_login
+  description = "Read-only contained database user name."
 }
 
-output "release_service_account_email" {
-  value       = google_service_account.release.email
-  description = "GitHub Actions release service account email."
+output "azure_sql_app_login_password" {
+  value       = random_password.app_login.result
+  description = "Generated read-write database user password."
+  sensitive   = true
 }
 
-output "runtime_service_account_email" {
-  value       = google_service_account.runtime.email
-  description = "Cloud Run runtime service account email."
+output "azure_sql_readonly_login_password" {
+  value       = random_password.readonly_login.result
+  description = "Generated read-only database user password."
+  sensitive   = true
 }
 
-output "workload_identity_provider" {
-  value       = google_iam_workload_identity_pool_provider.github.name
-  description = "Workload Identity Provider resource name for GitHub Actions."
+output "azure_sql_app_connection_string" {
+  value = format(
+    "Server=tcp:%s,1433;Initial Catalog=%s;Persist Security Info=False;User ID=%s;Password=%s;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;",
+    azurerm_mssql_server.main.fully_qualified_domain_name,
+    azurerm_mssql_database.main.name,
+    var.azure_sql_app_login,
+    random_password.app_login.result,
+  )
+  description = "Read-write Azure SQL connection string."
+  sensitive   = true
+}
+
+output "azure_sql_readonly_connection_string" {
+  value = format(
+    "Server=tcp:%s,1433;Initial Catalog=%s;Persist Security Info=False;User ID=%s;Password=%s;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;",
+    azurerm_mssql_server.main.fully_qualified_domain_name,
+    azurerm_mssql_database.main.name,
+    var.azure_sql_readonly_login,
+    random_password.readonly_login.result,
+  )
+  description = "Read-only Azure SQL connection string."
+  sensitive   = true
 }

@@ -147,12 +147,18 @@ This page lists the live operational commands for the repo.
 
 ### `terraform_fmt_check`
 - Command: `terraform -chdir=infra/terraform fmt -check`
-- Purpose: verify Terraform formatting.
+- Purpose: verify formatting for the active Azure Terraform foundation.
 - Status: `ready`
 
 ### `terraform_validate`
-- Command: `terraform -chdir=infra/terraform validate`
-- Purpose: validate the Terraform configuration.
+- Command: `terraform -chdir=infra/terraform init -backend=false; terraform -chdir=infra/terraform validate`
+- Purpose: initialize pinned providers and validate the active Azure Terraform configuration.
+- Status: `ready`
+
+### `azure_terraform_apply`
+- Command: `az login; az account set --subscription <subscription-id>; terraform -chdir=infra/terraform plan; terraform -chdir=infra/terraform apply`
+- Purpose: provision the Azure SQL foundation and contained application users from a local operator session.
+- Required: `TF_VAR_azure_subscription_id`, `TF_VAR_azure_sql_server_name`, `TF_VAR_azure_sql_admin_password`, `TF_VAR_azure_sql_operator_ip`
 - Status: `ready`
 
 ### `gcloud_run_jobs_execute`

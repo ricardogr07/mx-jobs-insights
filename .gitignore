@@ -110,6 +110,13 @@ runtime.toml
 *.local.toml
 configs/local/
 
+# Terraform local state and variable files
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+terraform.tfvars.json
+
 # Editor / IDE
 .spyderproject
 .spyproject

@@ -292,7 +292,7 @@ write_scope = "src/mexico_linkedin_jobs_portfolio, tests, internal/development"
 use_when = "Defining or validating BigQuery delivery from curated and report artifacts."
 
 [subagents.terraform_foundation]
-purpose = "Own Terraform roots, GCP resource layout, IAM, and environment wiring."
+purpose = "Own the Azure SQL Terraform foundation, provider/state safety, and environment wiring."
 write_scope = "infra/, internal/development"
 use_when = "Adding the infrastructure baseline or validation commands."
 
