@@ -57,3 +57,6 @@ def test_publish_workflow_contract() -> None:
     assert "GITHUB_STEP_SUMMARY" in text
     assert "# Publish summary" in text
     assert "Public site:" in text
+    assert "Validate narration runtime" in text
+    assert "Missing required runtime variable" in text
+    assert text.count("if: always()") >= 2
