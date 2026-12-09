@@ -45,8 +45,6 @@ SELECT
     je.years_of_experience,
     je.minimum_level_of_studies,
     je.english_requirement,
-    je.openai_model,
-    je.openai_response_id,
     je.raw_payload_json
 FROM job_snapshots AS js
 JOIN scrape_runs AS sr
