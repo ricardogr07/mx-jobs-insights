@@ -55,6 +55,8 @@ _SYSTEM_PROMPT = (
     "If the period has zero jobs, explicitly say so in both locales."
 )
 
+_REASONING_MODEL_PREFIXES = ("gpt-5", "o1", "o3", "o4")
+
 
 class NarrationClient(Protocol):
     """Contract for bilingual narrative generation."""
@@ -112,7 +114,7 @@ class OpenAINarrationClient:
 def build_narration_request_body(metrics: ReportMetrics, model: str) -> dict[str, object]:
     """Build the aggregate-only Responses API request body."""
 
-    return {
+    body: dict[str, object] = {
         "model": model,
         "instructions": _SYSTEM_PROMPT,
         "input": (
@@ -120,7 +122,6 @@ def build_narration_request_body(metrics: ReportMetrics, model: str) -> dict[str
             + json.dumps(metrics.narrative_payload(), ensure_ascii=False, sort_keys=True, indent=2)
         ),
         "store": False,
-        "temperature": 0.2,
         "text": {
             "format": {
                 "type": "json_schema",
@@ -130,6 +131,14 @@ def build_narration_request_body(metrics: ReportMetrics, model: str) -> dict[str
             }
         },
     }
+    if not _is_reasoning_model(model):
+        body["temperature"] = 0.2
+    return body
+
+
+def _is_reasoning_model(model: str) -> bool:
+    normalized = model.strip().lower()
+    return normalized.startswith(_REASONING_MODEL_PREFIXES)
 
 
 def build_mock_narrative(metrics: ReportMetrics, model: str) -> GeneratedNarrative:

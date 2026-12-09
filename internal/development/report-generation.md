@@ -50,6 +50,8 @@ $env:MX_JOBS_PUBLIC_KEY_SALT='...'
 python -m mexico_linkedin_jobs_portfolio.interfaces.cli.main report --cadence monthly --as-of 2026-04-01 --curated-root artifacts/curated --output-root artifacts/reports
 ```
 
+
+Reasoning-family OpenAI models use the Responses API structured-output path without a `temperature` field; non-reasoning models retain the deterministic `temperature: 0.2` setting.
 The command writes `metrics.json`, `public_jobs.csv`, bilingual Markdown and HTML, and `run_summary.json` under `artifacts/reports/<cadence>/<period_id>/`.
 
 ## Notes

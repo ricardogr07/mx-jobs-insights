@@ -126,6 +126,35 @@ jobs:
             echo "DEPLOY_PAGES=true"
           } >> "$GITHUB_ENV"
 
+      - name: Validate narration runtime
+        id: validate_runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          provider="${MX_JOBS_LLM_PROVIDER:-openai}"
+          case "${provider}" in
+            openai)
+              required=(OPENAI_API_KEY MX_JOBS_OPENAI_MODEL MX_JOBS_PUBLIC_KEY_SALT)
+              model="${MX_JOBS_OPENAI_MODEL:-unset}"
+              ;;
+            anthropic)
+              required=(ANTHROPIC_API_KEY MX_JOBS_ANTHROPIC_MODEL MX_JOBS_PUBLIC_KEY_SALT)
+              model="${MX_JOBS_ANTHROPIC_MODEL:-unset}"
+              ;;
+            *)
+              echo "Unsupported MX_JOBS_LLM_PROVIDER: ${provider}"
+              exit 1
+              ;;
+          esac
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing required runtime variable: ${name}"
+              exit 1
+            fi
+          done
+          echo "Narration provider: ${provider}"
+          echo "Narration model: ${model}"
+          echo "Narration base URL configured: $([[ -n "${MX_JOBS_OPENAI_BASE_URL:-}${MX_JOBS_ANTHROPIC_BASE_URL:-}" ]] && echo yes || echo no)"
       - name: Run pipeline orchestration
         id: run_pipeline
         shell: bash
@@ -150,6 +179,7 @@ jobs:
 
       - name: Prepare diagnostic artifacts
         id: prepare_diagnostics
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
@@ -161,15 +191,18 @@ jobs:
           if [[ -f artifacts/site/run_summary.json ]]; then
             cp artifacts/site/run_summary.json "${diagnostics_root}/site-run_summary.json"
           fi
-          while IFS= read -r file; do
-            rel_path="${file#artifacts/reports/}"
-            target="${diagnostics_root}/reports/${rel_path}"
-            mkdir -p "$(dirname "${target}")"
-            cp "${file}" "${target}"
-          done < <(find artifacts/reports -type f \( -name 'run_summary.json' -o -name 'metrics.json' \) | sort)
+          if [[ -d artifacts/reports ]]; then
+            while IFS= read -r file; do
+              rel_path="${file#artifacts/reports/}"
+              target="${diagnostics_root}/reports/${rel_path}"
+              mkdir -p "$(dirname "${target}")"
+              cp "${file}" "${target}"
+            done < <(find artifacts/reports -type f \( -name 'run_summary.json' -o -name 'metrics.json' \) | sort)
+          fi
 
       - name: Upload diagnostic artifact
         id: upload_diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: publish-portfolio-diagnostics

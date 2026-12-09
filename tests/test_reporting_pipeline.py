@@ -195,6 +195,15 @@ def test_build_narration_request_body_contains_only_aggregate_metrics(tmp_path: 
     assert "Acme Analytics" in serialized
 
 
+def test_build_narration_request_body_handles_reasoning_model_sampling(tmp_path: Path) -> None:
+    metrics = build_sample_metrics(tmp_path)
+
+    reasoning_body = build_narration_request_body(metrics, "gpt-5.4-nano")
+    standard_body = build_narration_request_body(metrics, "gpt-4.1-nano")
+
+    assert "temperature" not in reasoning_body
+    assert standard_body["temperature"] == 0.2
+
 def build_sample_metrics(tmp_path: Path):
     curated_root = write_curated_fixture(tmp_path)
     dataset = CuratedDatasetReader().load(CuratedStorageConfig(root=curated_root))
