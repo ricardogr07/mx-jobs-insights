@@ -106,7 +106,8 @@ def build_anthropic_narration_request_body(metrics: ReportMetrics, model: str) -
         "model": model,
         "max_tokens": NARRATION_MAX_TOKENS,
         "system": _SYSTEM_PROMPT + " " + _BULLET_COUNT_INSTRUCTION,
-        "thinking": {"type": "disabled"},
+        # Current models reject {"type": "disabled"}; between_tools is the off switch.
+        "thinking": {"type": "between_tools"},
         "messages": [
             {
                 "role": "user",
