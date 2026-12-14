@@ -90,6 +90,36 @@ def test_site_pipeline_write_generates_pages_and_public_assets(tmp_path: Path) -
     assert "Reporte Mensual Mas Reciente" in es_landing_text
 
 
+def test_period_page_publishes_every_enrichment_dimension(tmp_path: Path) -> None:
+    """The enrichment fields are computed into metrics.json, so the page must show them.
+
+    English requirement and experience buckets were silently absent from the
+    published pages while tech stack was rendered, which made two thirds of the
+    enrichment invisible to a reader.
+    """
+
+    _, report_root = write_report_fixtures(tmp_path)
+    docs_root = tmp_path / "docs"
+
+    _, exit_code = SitePipeline().run(
+        SiteConfig(report_root=report_root, docs_root=docs_root, dry_run=False)
+    )
+
+    assert exit_code == 0
+    page_text = (docs_root / "public" / "monthly" / "2026-03.md").read_text(encoding="utf-8")
+    for heading in (
+        "Cities",
+        "Remote type",
+        "Seniority",
+        "Employment type",
+        "English requirement",
+        "Experience buckets",
+        "Top tech stack terms",
+        "Top companies",
+    ):
+        assert heading in page_text, f"period page is missing the {heading!r} section"
+
+
 def test_site_pipeline_handles_empty_archive_root(tmp_path: Path) -> None:
     report_root = tmp_path / "reports"
     docs_root = tmp_path / "docs"

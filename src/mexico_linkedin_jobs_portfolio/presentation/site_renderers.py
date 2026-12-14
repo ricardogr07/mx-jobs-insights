@@ -151,6 +151,18 @@ def render_period_page(
     )
     lines.extend(
         _render_count_section(
+            _label(locale_coverage, "English requirement", "Requisito de ingles"),
+            entry.metrics.english_requirement_counts[:5],
+        )
+    )
+    lines.extend(
+        _render_count_section(
+            _label(locale_coverage, "Experience buckets", "Rangos de experiencia"),
+            entry.metrics.experience_bucket_counts[:5],
+        )
+    )
+    lines.extend(
+        _render_count_section(
             _label(locale_coverage, "Top tech stack terms", "Tecnologias principales"),
             entry.metrics.tech_stack_counts[:5],
         )
