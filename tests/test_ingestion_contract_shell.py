@@ -1,14 +1,20 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
 import duckdb
 from sample_data import copy_sample_workspace
 
+from mexico_linkedin_jobs_portfolio.analytics.dataset import CuratedDatasetReader
 from mexico_linkedin_jobs_portfolio.config import CuratedStorageConfig, UpstreamWorkspaceConfig
-from mexico_linkedin_jobs_portfolio.curation import DuckDBCuratedStore, build_curated_batch
+from mexico_linkedin_jobs_portfolio.curation import (
+    DuckDBCuratedStore,
+    build_curated_batch,
+    duckdb_store,
+)
 from mexico_linkedin_jobs_portfolio.interfaces.cli.main import main
 from mexico_linkedin_jobs_portfolio.models import (
     CanonicalEntityRecord,
@@ -335,6 +341,71 @@ def test_duckdb_curated_store_persists_tables_and_parquet(tmp_path: Path) -> Non
         ).fetchone()[0]
 
     assert json.loads(tech_stack_json) == ["Python", "SQL", "dbt"]
+
+
+def test_curated_insert_placeholders_match_column_counts() -> None:
+    """A DDL column added without its placeholder writes silently misaligned rows."""
+    source = Path(duckdb_store.__file__).read_text(encoding="utf-8")
+
+    columns = {
+        name: len([line for line in body.splitlines() if line.strip()])
+        for name, body in re.findall(
+            r"CREATE OR REPLACE TABLE (\w+) \(\n(.*?)\n\s*\)\n", source, re.DOTALL
+        )
+    }
+    placeholders = {
+        name: values.count("?")
+        for name, values in re.findall(r"INSERT INTO (\w+) VALUES \((.*?)\)", source)
+    }
+
+    assert set(columns) == set(placeholders) != set()
+    assert placeholders == columns
+
+
+def test_search_title_survives_two_title_runs(tmp_path: Path) -> None:
+    """One job surfaced by two searches stays two observations, tagged per title."""
+    batch = build_curated_batch(
+        [
+            CanonicalObservationRecord(
+                job_id="job-1",
+                observed_at=date(2026, 3, 22),
+                source_mode="sqlite",
+                city="Monterrey",
+                title="Senior Data Scientist",
+                source_run_id="run-ds",
+                search_title="Data Scientist",
+            ),
+            CanonicalObservationRecord(
+                job_id="job-1",
+                observed_at=date(2026, 3, 22),
+                source_mode="sqlite",
+                city="Monterrey",
+                title="Senior Data Scientist",
+                source_run_id="run-ai",
+                search_title="AI/ML Engineer",
+            ),
+        ],
+        [],
+        IngestionRunSummary(
+            command_name="sqlite_adapter",
+            source_mode="sqlite",
+            upstream_root=tmp_path,
+            dry_run=True,
+            resolved_source_mode="sqlite",
+            observation_count=2,
+            entity_count=0,
+            status="sqlite_loaded",
+        ),
+    )
+    config = CuratedStorageConfig(root=tmp_path / "curated")
+    DuckDBCuratedStore(config).persist_batch(batch)
+
+    records = CuratedDatasetReader().load(config).records
+
+    assert [(r.job_id, r.search_title) for r in records] == [
+        ("job-1", "AI/ML Engineer"),
+        ("job-1", "Data Scientist"),
+    ]
 
 
 def test_make_sample_data_regenerates_fixture_layout(tmp_path: Path) -> None:

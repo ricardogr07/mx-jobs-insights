@@ -53,5 +53,5 @@ def test_adapter_loads_current_upstream_schema(tmp_path: Path) -> None:
     observations, entities, summary = SQLiteSourceAdapter().load(workspace)
 
     assert summary.status == "sqlite_loaded"
-    assert [o.job_id for o in observations] == ["job-1"]
+    assert [(o.job_id, o.search_title) for o in observations] == [("job-1", "Data Scientist")]
     assert entities[0].tech_stack == ("Python",)

@@ -131,13 +131,14 @@ class DuckDBCuratedStore:
                 source_run_id VARCHAR,
                 remote_type VARCHAR,
                 seniority_level VARCHAR,
-                employment_type VARCHAR
+                employment_type VARCHAR,
+                search_title VARCHAR
             )
             """
         )
         if observations:
             connection.executemany(
-                "INSERT INTO job_observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO job_observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         record.job_id,
@@ -152,6 +153,7 @@ class DuckDBCuratedStore:
                         record.remote_type,
                         record.seniority_level,
                         record.employment_type,
+                        record.search_title,
                     )
                     for record in observations
                 ],
