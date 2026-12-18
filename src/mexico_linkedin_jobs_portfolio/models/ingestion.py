@@ -26,6 +26,8 @@ class CanonicalObservationRecord:
     remote_type: str | None = None
     seniority_level: str | None = None
     employment_type: str | None = None
+    search_title: str | None = None
+    """LinkedIn search title whose run surfaced this observation (None for CSV exports)."""
 
 
 @dataclass(frozen=True, slots=True)

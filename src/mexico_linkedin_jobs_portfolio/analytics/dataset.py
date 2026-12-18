@@ -28,7 +28,8 @@ SELECT
     e.industry,
     e.english_required,
     e.minimum_years_experience,
-    e.tech_stack_json
+    e.tech_stack_json,
+    o.search_title
 FROM {observations_source} AS o
 LEFT JOIN {entities_source} AS e
     ON e.job_id = o.job_id
@@ -58,6 +59,8 @@ class JoinedObservationRecord:
     english_required: bool | None
     minimum_years_experience: float | None
     tech_stack: tuple[str, ...]
+    search_title: str | None = None
+    """LinkedIn search title whose run surfaced this row (None for CSV-sourced data)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +135,7 @@ class CuratedDatasetReader:
                 english_required=row[15],
                 minimum_years_experience=row[16],
                 tech_stack=_parse_tech_stack_json(row[17]),
+                search_title=row[18],
             )
             for row in rows
         )

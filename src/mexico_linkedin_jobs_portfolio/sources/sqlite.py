@@ -121,6 +121,7 @@ class SQLiteSourceAdapter(SourceAdapter):
                     ),
                     seniority_level=normalize_text(payload.get("SeniorityLevel")),
                     employment_type=normalize_text(payload.get("EmploymentType")),
+                    search_title=normalize_text(row["run_position"]),
                 )
             )
 

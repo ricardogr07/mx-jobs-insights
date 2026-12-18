@@ -110,6 +110,7 @@ class CsvSourceAdapter(SourceAdapter):
                         remote_type=normalize_text(payload.get("Remote")),
                         seniority_level=normalize_text(payload.get("SeniorityLevel")),
                         employment_type=normalize_text(payload.get("EmploymentType")),
+                        search_title=None,  # CSV exports carry no search title column
                     )
 
                     entities_by_job_id[job_id] = CanonicalEntityRecord(
