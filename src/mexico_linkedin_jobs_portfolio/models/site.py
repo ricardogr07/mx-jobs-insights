@@ -21,6 +21,8 @@ class SiteReportEntry:
 
     summary: ReportRunSummary
     metrics: ReportMetrics
+    title_metrics: tuple[tuple[str, ReportMetrics], ...] = ()
+    """One combined-shaped payload per search title, empty for single-title periods."""
 
     @property
     def cadence(self) -> ReportCadence:

@@ -59,6 +59,14 @@ _TEXT = {
         "empty": "No data in this period.",
         "weekly": "Weekly",
         "monthly": "Monthly",
+        "by_title": "Breakdown by Search Title",
+        "by_title_caveat": (
+            "Collection coverage differs per search title, so compare the shapes within a "
+            "title rather than raw counts across titles. Each heading carries the job and "
+            "observation count it is based on."
+        ),
+        "title_jobs": "Jobs",
+        "title_observations": "Observations",
     },
     "es": {
         "title": "Reporte de Vacantes de LinkedIn en Mexico",
@@ -81,12 +89,29 @@ _TEXT = {
         "empty": "No hay datos en este periodo.",
         "weekly": "Semanal",
         "monthly": "Mensual",
+        "by_title": "Desglose por Titulo de Busqueda",
+        "by_title_caveat": (
+            "La cobertura de recoleccion varia por titulo de busqueda, asi que conviene "
+            "comparar la forma dentro de cada titulo y no los conteos crudos entre titulos. "
+            "Cada encabezado incluye el conteo de vacantes y observaciones en que se basa."
+        ),
+        "title_jobs": "Vacantes",
+        "title_observations": "Observaciones",
     },
 }
 
 
-def render_markdown(metrics: ReportMetrics, narrative: GeneratedNarrative, locale: str) -> str:
-    """Render one locale-specific Markdown report from the shared metrics payload."""
+def render_markdown(
+    metrics: ReportMetrics,
+    narrative: GeneratedNarrative,
+    locale: str,
+    title_metrics: tuple[tuple[str, ReportMetrics], ...] = (),
+) -> str:
+    """Render one locale-specific Markdown report from the shared metrics payload.
+
+    title_metrics carries one combined-shaped payload per search title and is empty for
+    periods covered by a single search, which then render exactly as before.
+    """
 
     text = _TEXT[locale]
     headline, bullets = narrative.for_locale(locale)
@@ -131,10 +156,53 @@ def render_markdown(metrics: ReportMetrics, narrative: GeneratedNarrative, local
     )
     lines.extend(_render_markdown_section(text["tech_stack"], metrics.tech_stack_counts, locale))
     lines.extend(_render_markdown_section(text["companies"], metrics.top_company_counts, locale))
+
+    if title_metrics:
+        lines.extend([f"## {text['by_title']}", "", text["by_title_caveat"], ""])
+        for search_title, title_payload in title_metrics:
+            lines.extend([f"### {_title_heading(search_title, title_payload, locale)}", ""])
+            for label, counts in _title_dimensions(title_payload, text):
+                lines.extend(_render_markdown_section(label, counts, locale, level=4))
+
     return "\n".join(lines).strip() + "\n"
 
 
-def render_html(metrics: ReportMetrics, narrative: GeneratedNarrative, locale: str) -> str:
+def _title_heading(search_title: str, metrics: ReportMetrics, locale: str) -> str:
+    """Label one per-title group with the counts it rests on.
+
+    Collection loss differs per title, so a bare ranking would read a coverage gap as a
+    market gap. The denominator travels with the heading.
+    """
+
+    text = _TEXT[locale]
+    # label-then-count rather than count-then-label, so a count of 1 does not read as
+    # "1 jobs" and neither locale needs pluralization rules
+    return (
+        f"{search_title} ({text['title_jobs']}: {metrics.job_count}, "
+        f"{text['title_observations']}: {metrics.observation_count})"
+    )
+
+
+def _title_dimensions(
+    metrics: ReportMetrics, text: dict[str, str]
+) -> tuple[tuple[str, tuple[DimensionCount, ...]], ...]:
+    return (
+        (text["cities"], metrics.city_counts),
+        (text["remote"], metrics.remote_type_counts),
+        (text["seniority"], metrics.seniority_counts),
+        (text["employment"], metrics.employment_type_counts),
+        (text["english"], metrics.english_requirement_counts),
+        (text["experience"], metrics.experience_bucket_counts),
+        (text["tech_stack"], metrics.tech_stack_counts),
+    )
+
+
+def render_html(
+    metrics: ReportMetrics,
+    narrative: GeneratedNarrative,
+    locale: str,
+    title_metrics: tuple[tuple[str, ReportMetrics], ...] = (),
+) -> str:
     """Render one locale-specific standalone HTML snapshot with charts and improved styling."""
 
     text = _TEXT[locale]
@@ -144,6 +212,7 @@ def render_html(metrics: ReportMetrics, narrative: GeneratedNarrative, locale: s
     charts_html = _render_charts_section(metrics, locale)
     maps_html = _render_maps_section(metrics, locale)
     analysis_html = _render_analysis_section(metrics, locale)
+    by_title_html = _render_title_sections_html(title_metrics, locale)
 
     bullet_html = "".join(f"<li>{escape(item)}</li>" for item in bullets)
 
@@ -187,6 +256,7 @@ def render_html(metrics: ReportMetrics, narrative: GeneratedNarrative, locale: s
             charts_html,
             maps_html,
             analysis_html,
+            by_title_html,
             '    <footer class="report-footer">',
             f"      <p><small>Period ID: {escape(metrics.period.period_id)} | Range: {escape(metrics.period.start_date.isoformat())} to {escape(metrics.period.end_date.isoformat())}</small></p>",
             "    </footer>",
@@ -709,10 +779,54 @@ def _render_analysis_section(metrics: ReportMetrics, locale: str) -> str:
         return ""
 
 
+def _render_title_sections_html(
+    title_metrics: tuple[tuple[str, ReportMetrics], ...], locale: str
+) -> str:
+    """Render one HTML group per search title, reusing the analysis grid styling."""
+
+    if not title_metrics:
+        return ""
+
+    text = _TEXT[locale]
+    groups: list[str] = []
+    for search_title, metrics in title_metrics:
+        blocks: list[str] = []
+        for label, counts in _title_dimensions(metrics, text):
+            items = (
+                "".join(f"<li>{escape(item.label)}: {item.count}</li>" for item in counts)
+                if counts
+                else f"<li>{escape(text['empty'])}</li>"
+            )
+            blocks.append(
+                '        <div class="analysis-container">'
+                f"          <h4>{escape(label)}</h4>"
+                f"          <ul>{items}</ul>"
+                "        </div>"
+            )
+        groups.extend(
+            [
+                f"      <h3>{escape(_title_heading(search_title, metrics, locale))}</h3>",
+                '      <div class="analysis-grid">',
+                *blocks,
+                "      </div>",
+            ]
+        )
+
+    return "\n".join(
+        [
+            '    <section id="by-title" class="section-analysis">',
+            f"      <h2>{escape(text['by_title'])}</h2>",
+            f'      <p style="font-size: 0.9rem; color: #666;">{escape(text["by_title_caveat"])}</p>',
+            *groups,
+            "    </section>",
+        ]
+    )
+
+
 def _render_markdown_section(
-    title: str, items: tuple[DimensionCount, ...], locale: str
+    title: str, items: tuple[DimensionCount, ...], locale: str, level: int = 2
 ) -> list[str]:
-    lines = [f"## {title}"]
+    lines = [f"{'#' * level} {title}"]
     if not items:
         lines.extend([f"- {_TEXT[locale]['empty']}", ""])
         return lines

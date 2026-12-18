@@ -90,6 +90,34 @@ def build_report_metrics(
     return MetricsBuildResult(metrics=metrics, latest_jobs=latest_jobs)
 
 
+def build_title_report_metrics(
+    records: tuple[JoinedObservationRecord, ...],
+    period: PeriodWindow,
+    filter_by_posted_date: bool = False,
+) -> tuple[tuple[str, MetricsBuildResult], ...]:
+    """Build one aggregate payload per LinkedIn search title present in the period.
+
+    Rows with no search title (CSV-sourced history) are skipped, and a title with no
+    jobs in the period is omitted rather than returned empty. A period whose rows all
+    came from one search returns nothing: its single group would repeat the combined
+    payload line for line, so older single-title periods keep rendering as before.
+    A title value is used as the scraper recorded it, so an unexpected fifth search
+    surfaces as its own group instead of being folded into a known one.
+    """
+
+    by_title: dict[str, list[JoinedObservationRecord]] = {}
+    for record in records:
+        if record.search_title:
+            by_title.setdefault(record.search_title, []).append(record)
+
+    built = [
+        (title, build_report_metrics(tuple(rows), period, filter_by_posted_date))
+        for title, rows in sorted(by_title.items())
+    ]
+    with_jobs = tuple((title, result) for title, result in built if result.metrics.job_count > 0)
+    return with_jobs if len(with_jobs) > 1 else ()
+
+
 def _select_latest_jobs(
     records: tuple[JoinedObservationRecord, ...],
 ) -> tuple[LatestJobRecord, ...]:

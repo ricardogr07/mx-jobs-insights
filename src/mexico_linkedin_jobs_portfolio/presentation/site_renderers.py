@@ -173,7 +173,59 @@ def render_period_page(
             entry.metrics.top_company_counts[:5],
         )
     )
+    lines.extend(_render_title_sections(entry, locale_coverage=locale_coverage))
     return "\n".join(lines).strip() + "\n"
+
+
+def _render_title_sections(
+    entry: SiteReportEntry, *, locale_coverage: tuple[str, ...]
+) -> list[str]:
+    """Render one section group per search title, each labelled with its own counts.
+
+    entry.title_metrics is empty for single-title periods, so those pages are unchanged.
+    Collection loss differs per title, so the job and observation counts travel with
+    each heading: a bare ranking would read a coverage gap as a market gap.
+    """
+
+    if not entry.title_metrics:
+        return []
+
+    lines = [
+        f"## {_label(locale_coverage, 'Breakdown by search title', 'Desglose por titulo de busqueda')}",
+        "",
+        _label(
+            locale_coverage,
+            "Collection coverage differs per search title, so compare the shape within a title rather than raw counts across titles. Each heading carries the job and observation count it is based on.",
+            "La cobertura de recoleccion varia por titulo de busqueda, asi que conviene comparar la forma dentro de cada titulo y no los conteos crudos entre titulos. Cada encabezado incluye el conteo de vacantes y observaciones en que se basa.",
+        ),
+        "",
+    ]
+    # label-then-count rather than count-then-label, so a count of 1 does not read as
+    # "1 jobs" and neither locale needs pluralization rules
+    jobs_word = _label(locale_coverage, "Jobs", "Vacantes")
+    observations_word = _label(locale_coverage, "Observations", "Observaciones")
+    for search_title, metrics in entry.title_metrics:
+        lines.extend(
+            [
+                f"### {search_title} ({jobs_word}: {metrics.job_count}, {observations_word}: {metrics.observation_count})",
+                "",
+            ]
+        )
+        for label_en, label_es, counts in (
+            ("Cities", "Ciudades", metrics.city_counts),
+            ("Remote type", "Modalidad remota", metrics.remote_type_counts),
+            ("Seniority", "Seniority", metrics.seniority_counts),
+            ("Employment type", "Tipo de empleo", metrics.employment_type_counts),
+            ("English requirement", "Requisito de ingles", metrics.english_requirement_counts),
+            ("Experience buckets", "Rangos de experiencia", metrics.experience_bucket_counts),
+            ("Top tech stack terms", "Tecnologias principales", metrics.tech_stack_counts),
+        ):
+            lines.extend(
+                _render_count_section(
+                    _label(locale_coverage, label_en, label_es), counts[:5], level=4
+                )
+            )
+    return lines
 
 
 def render_downloads_page(
@@ -280,8 +332,10 @@ def _render_latest_section(
     return lines
 
 
-def _render_count_section(title: str, counts: tuple[DimensionCount, ...]) -> list[str]:
-    lines = [f"## {title}"]
+def _render_count_section(
+    title: str, counts: tuple[DimensionCount, ...], level: int = 2
+) -> list[str]:
+    lines = [f"{'#' * level} {title}"]
     if not counts:
         lines.extend(["- None", ""])
         return lines

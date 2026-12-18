@@ -8,6 +8,7 @@ from mexico_linkedin_jobs_portfolio.analytics.dataset import (
 from mexico_linkedin_jobs_portfolio.analytics.metrics import (
     MetricsBuildResult,
     build_report_metrics,
+    build_title_report_metrics,
 )
 from mexico_linkedin_jobs_portfolio.analytics.periods import (
     enumerate_closed_periods,
@@ -42,6 +43,7 @@ try:
         "JoinedObservationRecord",
         "MetricsBuildResult",
         "build_report_metrics",
+        "build_title_report_metrics",
         "resolve_closed_period",
         "resolve_reference_date",
         "enumerate_closed_periods",
@@ -69,6 +71,7 @@ except ImportError:
         "JoinedObservationRecord",
         "MetricsBuildResult",
         "build_report_metrics",
+        "build_title_report_metrics",
         "resolve_closed_period",
         "resolve_reference_date",
         "enumerate_closed_periods",
