@@ -15,6 +15,7 @@ from mexico_linkedin_jobs_portfolio.models.ingestion import (
 )
 from mexico_linkedin_jobs_portfolio.models.pipeline import PipelineRunSummary
 from mexico_linkedin_jobs_portfolio.models.reporting import (
+    TITLE_METRICS_FILENAME,
     DimensionCount,
     GeneratedNarrative,
     LatestJobRecord,
@@ -23,6 +24,8 @@ from mexico_linkedin_jobs_portfolio.models.reporting import (
     ReportArtifacts,
     ReportMetrics,
     ReportRunSummary,
+    dump_title_metrics,
+    parse_title_metrics,
 )
 from mexico_linkedin_jobs_portfolio.models.site import (
     DashboardState,
@@ -50,6 +53,9 @@ __all__ = [
     "ReportArtifacts",
     "ReportMetrics",
     "ReportRunSummary",
+    "TITLE_METRICS_FILENAME",
+    "dump_title_metrics",
+    "parse_title_metrics",
     "SiteArtifacts",
     "SiteReportEntry",
     "SiteReportIndex",

@@ -8,14 +8,17 @@ from pathlib import Path
 from mexico_linkedin_jobs_portfolio.analytics import (
     CuratedDatasetReader,
     build_report_metrics,
+    build_title_report_metrics,
     resolve_closed_period,
 )
 from mexico_linkedin_jobs_portfolio.config import ReportConfig
 from mexico_linkedin_jobs_portfolio.models import (
+    TITLE_METRICS_FILENAME,
     GeneratedNarrative,
     ReportArtifacts,
     ReportMetrics,
     ReportRunSummary,
+    dump_title_metrics,
 )
 from mexico_linkedin_jobs_portfolio.reporting.anthropic_narration import AnthropicNarrationClient
 from mexico_linkedin_jobs_portfolio.reporting.narrative_cache import CachingNarrationClient
@@ -64,6 +67,14 @@ class ReportPipeline:
         period = resolve_closed_period(config.cadence, config.as_of_date)
         metrics_result = build_report_metrics(
             dataset.records, period, filter_by_posted_date=config.filter_by_posted_date
+        )
+        # One extra build_report_metrics call per search title present in the period.
+        # Narration below still runs once per period against the combined payload only.
+        title_metrics = tuple(
+            (title, result.metrics)
+            for title, result in build_title_report_metrics(
+                dataset.records, period, filter_by_posted_date=config.filter_by_posted_date
+            )
         )
 
         notes = [f"Read curated report input from {dataset.storage_mode} storage."]
@@ -157,7 +168,9 @@ class ReportPipeline:
         public_rows = build_public_job_records(
             metrics_result.latest_jobs, config.public_key_salt or ""
         )
-        artifacts = self._write_artifacts(config, metrics_result.metrics, narrative, public_rows)
+        artifacts = self._write_artifacts(
+            config, metrics_result.metrics, narrative, public_rows, title_metrics
+        )
         notes.append(f"Wrote report artifacts to {artifacts.artifact_dir}.")
         summary = self._build_summary(
             config,
@@ -180,6 +193,7 @@ class ReportPipeline:
         metrics: ReportMetrics,
         narrative: GeneratedNarrative,
         public_rows,
+        title_metrics: tuple[tuple[str, ReportMetrics], ...] = (),
     ) -> ReportArtifacts:
         artifact_dir = config.report_storage.period_root(config.cadence, metrics.period.period_id)
         artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -190,6 +204,14 @@ class ReportPipeline:
             encoding="utf-8",
         )
 
+        # Written beside metrics.json rather than inside it, so the combined payload
+        # keeps its contract. Absent for periods covered by a single search title.
+        if title_metrics:
+            (artifact_dir / TITLE_METRICS_FILENAME).write_text(
+                json.dumps(dump_title_metrics(title_metrics), indent=2, sort_keys=True),
+                encoding="utf-8",
+            )
+
         public_csv_path = artifact_dir / "public_jobs.csv"
         write_public_csv(public_rows, public_csv_path)
 
@@ -199,10 +221,12 @@ class ReportPipeline:
             markdown_path = artifact_dir / f"report.{locale}.md"
             html_path = artifact_dir / f"report.{locale}.html"
             markdown_path.write_text(
-                render_markdown(metrics, narrative, locale),
+                render_markdown(metrics, narrative, locale, title_metrics),
                 encoding="utf-8",
             )
-            html_path.write_text(render_html(metrics, narrative, locale), encoding="utf-8")
+            html_path.write_text(
+                render_html(metrics, narrative, locale, title_metrics), encoding="utf-8"
+            )
             markdown_paths[locale] = markdown_path
             html_paths[locale] = html_path
 

@@ -58,6 +58,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Remote",
             seniority_level="Senior level",
             employment_type="Full-time",
+            search_title="Data Scientist",
         ),
         CanonicalObservationRecord(
             job_id="job-2",
@@ -71,6 +72,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Hybrid",
             seniority_level="Mid level",
             employment_type="Contract",
+            search_title="AI/ML Engineer",
         ),
         CanonicalObservationRecord(
             job_id="job-1",
@@ -84,6 +86,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Remote",
             seniority_level="Senior level",
             employment_type="Full-time",
+            search_title="Data Scientist",
         ),
         CanonicalObservationRecord(
             job_id="job-2",
@@ -97,6 +100,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Hybrid",
             seniority_level="Mid level",
             employment_type="Contract",
+            search_title="AI/ML Engineer",
         ),
     ]
     entities = [

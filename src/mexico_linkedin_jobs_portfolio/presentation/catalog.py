@@ -7,10 +7,12 @@ import json
 from pathlib import Path
 
 from mexico_linkedin_jobs_portfolio.models import (
+    TITLE_METRICS_FILENAME,
     ReportMetrics,
     ReportRunSummary,
     SiteReportEntry,
     SiteReportIndex,
+    parse_title_metrics,
 )
 
 _FORBIDDEN_PUBLIC_COLUMNS = {"company_name", "job_url", "description_text", "job_id"}
@@ -70,9 +72,18 @@ class ReportArtifactIndexReader:
         metrics = ReportMetrics.from_display_dict(
             json.loads(metrics_path.read_text(encoding="utf-8"))
         )
+        # Optional sibling: absent for single-title periods and for bundles written
+        # before the per-title cut existed, which keep rendering combined-only.
+        title_metrics_path = metrics_path.parent / TITLE_METRICS_FILENAME
+        title_metrics = (
+            parse_title_metrics(json.loads(title_metrics_path.read_text(encoding="utf-8")))
+            if title_metrics_path.is_file()
+            else ()
+        )
+
         self._read_public_csv_header(public_csv_path)
         self._read_locale_files(summary)
-        return SiteReportEntry(summary=summary, metrics=metrics)
+        return SiteReportEntry(summary=summary, metrics=metrics, title_metrics=title_metrics)
 
     @staticmethod
     def _read_public_csv_header(public_csv_path: Path) -> None:

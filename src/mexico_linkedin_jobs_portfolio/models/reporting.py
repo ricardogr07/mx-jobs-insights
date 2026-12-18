@@ -166,6 +166,35 @@ class ReportMetrics:
         )
 
 
+TITLE_METRICS_FILENAME = "metrics_by_title.json"
+"""Sibling of metrics.json holding one aggregate payload per LinkedIn search title.
+
+The combined metrics.json contract is unchanged: consumers that predate the per-title
+cut keep reading it, and the per-title file is absent for periods with a single search.
+"""
+
+
+def dump_title_metrics(title_metrics: tuple[tuple[str, ReportMetrics], ...]) -> list[Any]:
+    """Serialize the per-title payloads for the metrics_by_title.json sibling."""
+
+    return [
+        {"search_title": title, "metrics": metrics.to_display_dict()}
+        for title, metrics in title_metrics
+    ]
+
+
+def parse_title_metrics(payload: Any) -> tuple[tuple[str, ReportMetrics], ...]:
+    """Parse one serialized metrics_by_title.json payload."""
+
+    if not isinstance(payload, list):
+        return ()
+    return tuple(
+        (str(item["search_title"]), ReportMetrics.from_display_dict(item["metrics"]))
+        for item in payload
+        if isinstance(item, dict) and item.get("search_title") and item.get("metrics")
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class PublicJobRecord:
     """Allowed public CSV projection for one job row."""

@@ -18,6 +18,7 @@ from mexico_linkedin_jobs_portfolio.config import (
 from mexico_linkedin_jobs_portfolio.curation import DuckDBCuratedStore, build_curated_batch
 from mexico_linkedin_jobs_portfolio.interfaces.cli.main import main
 from mexico_linkedin_jobs_portfolio.models import (
+    TITLE_METRICS_FILENAME,
     CanonicalEntityRecord,
     CanonicalObservationRecord,
     GeneratedNarrative,
@@ -34,9 +35,11 @@ from mexico_linkedin_jobs_portfolio.reporting import (
 class StubNarrationClient:
     def __init__(self) -> None:
         self.metrics_payload: dict[str, object] | None = None
+        self.call_count = 0
 
     def generate_bilingual_narrative(self, metrics) -> GeneratedNarrative:
         self.metrics_payload = metrics.narrative_payload()
+        self.call_count += 1
         return GeneratedNarrative(
             model="stub-model",
             en_headline="Weekly demand stayed concentrated in two cities.",
@@ -79,6 +82,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Remote",
             seniority_level="Senior level",
             employment_type="Full-time",
+            search_title="Data Scientist",
         ),
         CanonicalObservationRecord(
             job_id="job-2",
@@ -92,6 +96,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Hybrid",
             seniority_level="Mid level",
             employment_type="Contract",
+            search_title="AI/ML Engineer",
         ),
         CanonicalObservationRecord(
             job_id="job-1",
@@ -105,6 +110,7 @@ def build_sample_curated_batch(tmp_path: Path):
             remote_type="Remote",
             seniority_level="Senior level",
             employment_type="Full-time",
+            search_title="Data Scientist",
         ),
     ]
     entities = [
@@ -605,6 +611,24 @@ def test_report_pipeline_writes_artifacts_and_public_csv(tmp_path: Path) -> None
     assert metrics_payload["job_count"] == 2
     assert stub_client.metrics_payload is not None
     assert "job-1" not in json.dumps(stub_client.metrics_payload, sort_keys=True)
+
+    # the per-title cut must not multiply narration calls: the fixture covers two
+    # search titles and still costs exactly one narration per period
+    assert stub_client.call_count == 1
+    # per-title payloads land beside metrics.json, which keeps its own contract
+    assert "search_title" not in metrics_payload
+    title_payload = json.loads(
+        (summary.artifact_dir / TITLE_METRICS_FILENAME).read_text(encoding="utf-8")
+    )
+    assert [item["search_title"] for item in title_payload] == [
+        "AI/ML Engineer",
+        "Data Scientist",
+    ]
+    assert [item["metrics"]["job_count"] for item in title_payload] == [1, 1]
+    # the reader must not widen the public surface through the new file
+    serialized_titles = json.dumps(title_payload, sort_keys=True)
+    assert "job-1" not in serialized_titles
+    assert "https://example.com/jobs/1" not in serialized_titles
 
 
 def test_cli_report_weekly_dry_run_outputs_summary(capsys, tmp_path: Path) -> None:
