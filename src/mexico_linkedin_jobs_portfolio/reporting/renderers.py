@@ -212,6 +212,7 @@ def render_html(
     charts_html = _render_charts_section(metrics, locale)
     maps_html = _render_maps_section(metrics, locale)
     analysis_html = _render_analysis_section(metrics, locale)
+    cross_title_chart_html = _render_cross_title_chart_html(title_metrics, locale)
     by_title_html = _render_title_sections_html(title_metrics, locale)
 
     bullet_html = "".join(f"<li>{escape(item)}</li>" for item in bullets)
@@ -256,6 +257,7 @@ def render_html(
             charts_html,
             maps_html,
             analysis_html,
+            cross_title_chart_html,
             by_title_html,
             '    <footer class="report-footer">',
             f"      <p><small>Period ID: {escape(metrics.period.period_id)} | Range: {escape(metrics.period.start_date.isoformat())} to {escape(metrics.period.end_date.isoformat())}</small></p>",
@@ -777,6 +779,52 @@ def _render_analysis_section(metrics: ReportMetrics, locale: str) -> str:
         )
     except Exception:
         return ""
+
+
+def _render_cross_title_chart_html(
+    title_metrics: tuple[tuple[str, ReportMetrics], ...], locale: str
+) -> str:
+    """Render the cross-title comparison chart, degrading to no image on export timeout.
+
+    Mirrors _render_charts_section's try/except-around-import-and-export shape so a
+    missing plotly or a wedged kaleido backend costs this one chart, not the page.
+    """
+    if not title_metrics:
+        return ""
+
+    try:
+        from mexico_linkedin_jobs_portfolio.analytics.charts import (
+            create_cross_title_comparison_chart,
+            figure_to_base64_png,
+        )
+    except ImportError:
+        return ""
+
+    try:
+        fig = create_cross_title_comparison_chart(title_metrics, locale)
+        img_b64 = figure_to_base64_png(fig, width=1400, height=500)
+    except Exception:
+        return ""
+
+    chart_title = "Cross-Title Comparison" if locale == "en" else "Comparación entre Títulos"
+    job_counts_label = "Based on" if locale == "en" else "Basado en"
+    job_counts_text = ", ".join(
+        f"{escape(title)}: {metrics.job_count}" for title, metrics in title_metrics
+    )
+    body = (
+        f'      <img src="{img_b64}" alt="{escape(chart_title)}" title="{escape(chart_title)}">'
+        if img_b64
+        else f"      <p>{escape('Chart image unavailable.' if locale == 'en' else 'Imagen del gráfico no disponible.')}</p>"
+    )
+    return "\n".join(
+        [
+            '    <section id="cross-title-chart" class="section-analysis">',
+            f"      <h2>{escape(chart_title)}</h2>",
+            f'      <p style="font-size: 0.9rem; color: #666;">{job_counts_label} ({escape(job_counts_text)})</p>',
+            body,
+            "    </section>",
+        ]
+    )
 
 
 def _render_title_sections_html(

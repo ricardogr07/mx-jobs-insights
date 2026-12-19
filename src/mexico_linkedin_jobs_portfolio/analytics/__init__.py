@@ -19,6 +19,7 @@ from mexico_linkedin_jobs_portfolio.analytics.periods import (
 try:
     from mexico_linkedin_jobs_portfolio.analytics.charts import (
         create_all_charts,
+        create_cross_title_comparison_chart,
         create_employment_type_chart,
         create_industry_distribution_chart,
         create_jobs_distribution_map,
@@ -48,6 +49,7 @@ try:
         "resolve_reference_date",
         "enumerate_closed_periods",
         "create_all_charts",
+        "create_cross_title_comparison_chart",
         "create_employment_type_chart",
         "create_industry_distribution_chart",
         "create_jobs_distribution_map",

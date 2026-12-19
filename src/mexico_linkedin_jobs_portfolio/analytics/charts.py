@@ -592,6 +592,135 @@ def create_word_cloud_text(metrics: ReportMetrics) -> str:
     return f"data:image/png;base64,{b64}"
 
 
+# Fixed bucket order matches metrics._experience_bucket's own label set, so every
+# title's bars land on the same x-axis slots even when a bucket is absent for one title.
+_EXPERIENCE_BUCKET_ORDER = ("0-1 years", "2-3 years", "4-5 years", "6+ years", "Unknown")
+
+_TITLE_COMPARISON_COLORS = (
+    "rgba(99, 110, 250, 0.85)",
+    "rgba(239, 85, 59, 0.85)",
+    "rgba(0, 204, 150, 0.85)",
+    "rgba(171, 99, 250, 0.85)",
+    "rgba(255, 161, 90, 0.85)",
+)
+
+
+def _dimension_share(counts: tuple[Any, ...], label: str, denominator: int) -> float:
+    """Return one label's share of denominator as a percentage, 0 when nothing to divide."""
+    if denominator <= 0:
+        return 0.0
+    count = next((item.count for item in counts if item.label == label), 0)
+    return round(count / denominator * 100, 1)
+
+
+def _top_shared_tech_labels(
+    title_metrics: tuple[tuple[str, ReportMetrics], ...], top_n: int = 5
+) -> list[str]:
+    """Rank tech-stack labels by total mentions across all titles, for one shared x-axis."""
+    totals: dict[str, int] = {}
+    for _title, metrics in title_metrics:
+        for item in metrics.tech_stack_counts:
+            totals[item.label] = totals.get(item.label, 0) + item.count
+    ranked = sorted(totals.items(), key=lambda pair: (-pair[1], pair[0].casefold()))
+    return [label for label, _count in ranked[:top_n]]
+
+
+def create_cross_title_comparison_chart(
+    title_metrics: tuple[tuple[str, ReportMetrics], ...],
+    locale: str = "en",
+) -> go.Figure:
+    """Compare search titles side by side on tech stack, English requirement, and
+    experience bucket mix, each as a share of that title's own job count.
+
+    Shares rather than raw counts, so a title with a fraction of another title's job
+    count (collection loss differs per title) is still comparable on the same axis.
+    Returns an empty figure for fewer than two titles, matching the threshold
+    build_title_report_metrics already applies before this is ever called.
+    """
+    if not HAS_PLOTLY or len(title_metrics) < 2:
+        return _empty_figure()
+
+    from plotly.subplots import make_subplots
+
+    tech_title = "Top Tech Stack Share" if locale == "en" else "Participación de Stack Tecnológico"
+    english_title = (
+        "English Required Share" if locale == "en" else "Participación de Inglés Requerido"
+    )
+    experience_title = (
+        "Experience Bucket Mix" if locale == "en" else "Mezcla de Rangos de Experiencia"
+    )
+
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        subplot_titles=(tech_title, english_title, experience_title),
+    )
+
+    top_tech_labels = _top_shared_tech_labels(title_metrics)
+    bucket_labels = list(_EXPERIENCE_BUCKET_ORDER)
+
+    for index, (title, metrics) in enumerate(title_metrics):
+        color = _TITLE_COMPARISON_COLORS[index % len(_TITLE_COMPARISON_COLORS)]
+
+        tech_shares = [
+            _dimension_share(metrics.tech_stack_counts, label, metrics.job_count)
+            for label in top_tech_labels
+        ]
+        fig.add_trace(
+            go.Bar(
+                name=title,
+                x=top_tech_labels,
+                y=tech_shares,
+                marker_color=color,
+                legendgroup=title,
+            ),
+            row=1,
+            col=1,
+        )
+
+        english_share = _dimension_share(
+            metrics.english_requirement_counts, "Required", metrics.job_count
+        )
+        fig.add_trace(
+            go.Bar(
+                name=title,
+                x=["Required"],
+                y=[english_share],
+                marker_color=color,
+                legendgroup=title,
+                showlegend=False,
+            ),
+            row=1,
+            col=2,
+        )
+
+        bucket_shares = [
+            _dimension_share(metrics.experience_bucket_counts, label, metrics.job_count)
+            for label in bucket_labels
+        ]
+        fig.add_trace(
+            go.Bar(
+                name=title,
+                x=bucket_labels,
+                y=bucket_shares,
+                marker_color=color,
+                legendgroup=title,
+                showlegend=False,
+            ),
+            row=1,
+            col=3,
+        )
+
+    y_title = "% of title's jobs" if locale == "en" else "% de vacantes del título"
+    fig.update_yaxes(title_text=y_title, row=1, col=1)
+    fig.update_layout(
+        barmode="group",
+        template="plotly_white",
+        height=500,
+    )
+    return fig
+
+
 def create_all_charts(metrics: ReportMetrics, locale: str = "en") -> dict[str, go.Figure]:
     """Generate all report charts."""
     return {
