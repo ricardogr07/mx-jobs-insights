@@ -150,4 +150,10 @@ artifacts/
 reports-output/
 download-output/
 
+# Terraform local state and downloaded provider plugins
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
 
