@@ -31,10 +31,6 @@ dependencies = [
 app = [
   "streamlit>=1.32.0",
 ]
-cloud = [
-  "google-cloud-bigquery>=3.31.0",
-  "google-cloud-storage>=2.19.0",
-]
 mssql = [
   "SQLAlchemy>=2.0.36",
   "pyodbc>=5.1.0",

@@ -7,7 +7,6 @@ This directory contains operator guidance, implementation notes, policies, and C
 - [Report Generation](development/report-generation.md)
 - [Site and Dashboard](development/site-and-dashboard.md)
 - [GitHub Automation](development/github-automation.md)
-- [Cloud Deployment](development/cloud-deployment.md)
 
 ## Shared Policies
 - [Source Data Contract](development/source-data-contract.md)

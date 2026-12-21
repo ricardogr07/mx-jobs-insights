@@ -25,11 +25,6 @@ command = "python -m pip install -e .[dev]"
 purpose = "Install the local development toolchain for lint, docs, test, and build work."
 status = "ready"
 
-[commands.bootstrap_cloud]
-command = "python -m pip install -e .[dev,cloud]"
-purpose = "Install the local development toolchain plus optional Google Cloud clients."
-status = "ready"
-
 [commands.status]
 command = "git status --short"
 purpose = "Inspect the current worktree before and after a reviewed step."
@@ -138,27 +133,6 @@ status = "ready"
 [commands.pipeline_write_monthly]
 command = "python -m mexico_linkedin_jobs_portfolio.interfaces.cli.main pipeline --cadence monthly --as-of 2026-04-01 --upstream-root tests/data/upstream_workspace"
 purpose = "Run the full monthly automation entrypoint over fixture-backed upstream data."
-status = "ready"
-
-# Cloud
-[commands.container_build_pipeline]
-command = "docker build -t mx-jobs-insights-pipeline ."
-purpose = "Build the deployment-neutral container image around the existing pipeline CLI."
-status = "ready"
-
-[commands.terraform_fmt_check]
-command = "terraform -chdir=infra/terraform fmt -check"
-purpose = "Check Terraform formatting for the cloud infrastructure root."
-status = "ready"
-
-[commands.terraform_validate]
-command = "terraform -chdir=infra/terraform validate"
-purpose = "Validate the Terraform configuration."
-status = "ready"
-
-[commands.gcloud_run_jobs_execute]
-command = "gcloud run jobs execute mx-jobs-insights-pipeline --region <region>"
-purpose = "Execute the containerized pipeline from Cloud Run Jobs during cloud validation."
 status = "ready"
 
 [integrations.openai_docs]
@@ -276,47 +250,16 @@ purpose = "Own workflows, deployment contracts, and publication automation."
 write_scope = ".github/, internal/development"
 use_when = "Adding schedules, CI/CD, deployment, or publishing automation."
 
-[subagents.container_runtime]
-purpose = "Own the container image, deployment-neutral pipeline entrypoint, and cloud runtime packaging."
-write_scope = "infra/, Dockerfile, .dockerignore, internal/development, internal/codex"
-use_when = "Building the container contract or packaging the pipeline for cloud execution."
-
-[subagents.cloud_artifact_sync]
-purpose = "Own GCS object layout, sync safety, and cloud artifact publication contracts."
-write_scope = "src/mexico_linkedin_jobs_portfolio, tests, internal/development"
-use_when = "Adding cloud storage mirroring for curated, report, site, or diagnostics outputs."
-
-[subagents.warehouse_exports]
-purpose = "Own BigQuery export contracts and public/private dataset boundaries."
-write_scope = "src/mexico_linkedin_jobs_portfolio, tests, internal/development"
-use_when = "Defining or validating BigQuery delivery from curated and report artifacts."
-
-[subagents.terraform_foundation]
-purpose = "Own Terraform roots, GCP resource layout, IAM, and environment wiring."
-write_scope = "infra/, internal/development"
-use_when = "Adding the infrastructure baseline or validation commands."
-
-[subagents.cloud_release_validation]
-purpose = "Own cloud release docs, runbooks, and validation coverage for the delivery path."
-write_scope = "tests, internal/development, internal/codex, codex/config.toml"
-use_when = "Validating the cloud release path without rewriting container, Terraform, or delivery code."
-
 [runtime_env.report]
 purpose = "Report narration and publication config."
 required = ["OPENAI_API_KEY", "MX_JOBS_OPENAI_MODEL", "MX_JOBS_PUBLIC_KEY_SALT"]
 optional = ["MX_JOBS_OPENAI_BASE_URL"]
 status = "documented"
 
-[runtime_env.cloud]
-purpose = "Cloud execution, artifact sync, and warehouse release config."
-required = [
-  "GOOGLE_CLOUD_PROJECT",
-  "MX_JOBS_GCP_REGION",
-  "MX_JOBS_GCS_BUCKET",
-  "MX_JOBS_BIGQUERY_PRIVATE_DATASET",
-  "MX_JOBS_BIGQUERY_PUBLIC_DATASET",
-]
-optional = ["MX_JOBS_GCS_PREFIX", "MX_JOBS_UPSTREAM_REPO_URL", "MX_JOBS_UPSTREAM_REF"]
+[runtime_env.upstream]
+purpose = "Upstream workspace seeding config."
+required = []
+optional = ["MX_JOBS_UPSTREAM_REPO_URL", "MX_JOBS_UPSTREAM_REF"]
 status = "documented"
 
 [skills.current.openai_docs]

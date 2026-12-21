@@ -1,4 +1,4 @@
-"""Configuration models for automation orchestration and optional cloud delivery."""
+"""Configuration models for automation orchestration."""
 
 from __future__ import annotations
 
@@ -6,15 +6,6 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from mexico_linkedin_jobs_portfolio.config.cloud import (
-    BIGQUERY_PRIVATE_DATASET_ENV,
-    BIGQUERY_PUBLIC_DATASET_ENV,
-    GCP_REGION_ENV,
-    GCS_BUCKET_ENV,
-    GCS_PREFIX_ENV,
-    GOOGLE_CLOUD_PROJECT_ENV,
-    CloudEnvironmentConfig,
-)
 from mexico_linkedin_jobs_portfolio.config.curated import CuratedStorageConfig
 from mexico_linkedin_jobs_portfolio.config.reporting import (
     ANTHROPIC_API_KEY_ENV,
@@ -65,7 +56,7 @@ class PipelineArtifactConfig:
 
 @dataclass(frozen=True, slots=True)
 class PipelineConfig:
-    """Describe one pipeline orchestration request across local, GitHub, and cloud."""
+    """Describe one pipeline orchestration request across local and GitHub."""
 
     cadence: ReportCadence
     source_mode: SourceMode = "auto"
@@ -88,12 +79,6 @@ class PipelineConfig:
     anthropic_base_url: str = DEFAULT_ANTHROPIC_BASE_URL
     upstream_repo_url: str = DEFAULT_UPSTREAM_REPO_URL
     upstream_ref: str | None = None
-    google_cloud_project: str | None = None
-    gcp_region: str | None = None
-    gcs_bucket: str | None = None
-    gcs_prefix: str | None = None
-    bigquery_private_dataset: str | None = None
-    bigquery_public_dataset: str | None = None
 
     @property
     def workspace(self) -> UpstreamWorkspaceConfig:
@@ -138,17 +123,6 @@ class PipelineConfig:
         )
 
     @property
-    def cloud_environment(self) -> CloudEnvironmentConfig:
-        return CloudEnvironmentConfig(
-            project_id=self.google_cloud_project,
-            region=self.gcp_region,
-            gcs_bucket=self.gcs_bucket,
-            gcs_prefix=self.gcs_prefix,
-            bigquery_private_dataset=self.bigquery_private_dataset,
-            bigquery_public_dataset=self.bigquery_public_dataset,
-        )
-
-    @property
     def pipeline_artifacts(self) -> PipelineArtifactConfig:
         return PipelineArtifactConfig()
 
@@ -165,11 +139,6 @@ class PipelineConfig:
     def missing_runtime_env(self) -> tuple[str, ...]:
         # The report config owns the provider-aware rule; keep one implementation.
         return self.report_config.missing_runtime_env()
-
-    def missing_cloud_runtime_env(self) -> tuple[str, ...]:
-        if not self.cloud_environment.cloud_requested:
-            return ()
-        return self.cloud_environment.missing_runtime_env()
 
     def to_display_dict(self) -> dict[str, object]:
         return {
@@ -189,11 +158,6 @@ class PipelineConfig:
             "upstream_repo_url": self.upstream_repo_url,
             "upstream_ref": self.workspace.preferred_ref,
             "missing_runtime_env": list(self.missing_runtime_env()) if not self.dry_run else [],
-            "missing_cloud_runtime_env": (
-                list(self.missing_cloud_runtime_env())
-                if self.cloud_environment.cloud_requested and not self.dry_run
-                else []
-            ),
             "source_choices": list(SOURCE_MODES),
             "cadence_choices": list(PIPELINE_CADENCES),
             "locale_choices": list(PIPELINE_LOCALES),
@@ -209,14 +173,7 @@ class PipelineConfig:
                 ANTHROPIC_BASE_URL_ENV,
             ],
             "llm_provider_env_name": LLM_PROVIDER_ENV,
-            "cloud_environment": self.cloud_environment.to_display_dict(),
-            "cloud_env_names": [
-                GOOGLE_CLOUD_PROJECT_ENV,
-                GCP_REGION_ENV,
-                GCS_BUCKET_ENV,
-                GCS_PREFIX_ENV,
-                BIGQUERY_PRIVATE_DATASET_ENV,
-                BIGQUERY_PUBLIC_DATASET_ENV,
+            "upstream_env_names": [
                 UPSTREAM_REPO_URL_ENV,
                 UPSTREAM_REF_ENV,
             ],

@@ -9,11 +9,6 @@ This page lists the live operational commands for the repo.
 - Purpose: install the local development toolchain for lint, docs, test, and build work.
 - Status: `ready`
 
-### `bootstrap_cloud`
-- Command: `python -m pip install -e .[dev,cloud]`
-- Purpose: install the local development toolchain plus optional Google Cloud clients.
-- Status: `ready`
-
 ### `status`
 - Command: `git status --short`
 - Purpose: inspect the worktree before and after a reviewed step.
@@ -138,34 +133,7 @@ This page lists the live operational commands for the repo.
 - Purpose: run the GitHub-native publish path that builds the site and deploys Pages from an artifact.
 - Status: `ready`
 
-## Cloud Delivery
+## Upstream Workspace
 
-### `container_build_pipeline`
-- Command: `docker build -t mx-jobs-insights-pipeline .`
-- Purpose: build the deployment-neutral container image around the existing `pipeline` CLI.
-- Status: `ready`
-
-### `terraform_fmt_check`
-- Command: `terraform -chdir=infra/terraform fmt -check`
-- Purpose: verify Terraform formatting.
-- Status: `ready`
-
-### `terraform_validate`
-- Command: `terraform -chdir=infra/terraform validate`
-- Purpose: validate the Terraform configuration.
-- Status: `ready`
-
-### `gcloud_run_jobs_execute`
-- Command: `gcloud run jobs execute mx-jobs-insights-pipeline --region <region>`
-- Purpose: execute the containerized pipeline from Cloud Run Jobs.
-- Status: `ready`
-
-### `Cloud Run release workflow`
-- Command: `.github/workflows/release-cloud-run-job.yml`
-- Purpose: build and push the container image, optionally validate Terraform, and update the Cloud Run Job definition.
-- Status: `ready`
-
-### `cloud runtime`
-- Required: `GOOGLE_CLOUD_PROJECT`, `MX_JOBS_GCP_REGION`, `MX_JOBS_GCS_BUCKET`, `MX_JOBS_BIGQUERY_PRIVATE_DATASET`, `MX_JOBS_BIGQUERY_PUBLIC_DATASET`
-- Optional: `MX_JOBS_GCS_PREFIX`, `MX_JOBS_UPSTREAM_REPO_URL`, `MX_JOBS_UPSTREAM_REF`
-- Auth: local ADC for developer validation or workload identity/service-account bindings in cloud
+### `upstream_env`
+- Optional: `MX_JOBS_UPSTREAM_REPO_URL`, `MX_JOBS_UPSTREAM_REF`
