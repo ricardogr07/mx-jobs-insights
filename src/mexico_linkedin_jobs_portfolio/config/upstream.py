@@ -6,11 +6,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-SourceMode = Literal["auto", "sqlite", "csv"]
-SOURCE_MODES: tuple[SourceMode, ...] = ("auto", "sqlite", "csv")
+SourceMode = Literal["auto", "sqlite", "csv", "mssql"]
+SOURCE_MODES: tuple[SourceMode, ...] = ("auto", "sqlite", "csv", "mssql")
 DEFAULT_UPSTREAM_REPO_URL = "https://github.com/ricardogr07/LinkedInWebScraper.git"
 UPSTREAM_REPO_URL_ENV = "MX_JOBS_UPSTREAM_REPO_URL"
 UPSTREAM_REF_ENV = "MX_JOBS_UPSTREAM_REF"
+MSSQL_URL_ENV = "MX_JOBS_MSSQL_URL"
+"""mssql+pyodbc:// connection string for the generic mssql source mode. The destination
+host (homelab k8s or otherwise) is an infra decision made outside this adapter."""
 
 
 @dataclass(frozen=True, slots=True)

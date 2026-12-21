@@ -71,6 +71,7 @@ class WorkspaceValidationResult:
     sqlite_available: bool
     exports_available: bool
     latest_exports_available: bool
+    mssql_available: bool = False
     dated_export_directories: tuple[str, ...] = ()
     preferred_ref: str = "data"
     preferred_ref_available: bool | None = None
@@ -86,6 +87,8 @@ class WorkspaceValidationResult:
             sources.append("sqlite")
         if self.exports_available:
             sources.append("csv")
+        if self.mssql_available:
+            sources.append("mssql")
         return tuple(sources)
 
     @property

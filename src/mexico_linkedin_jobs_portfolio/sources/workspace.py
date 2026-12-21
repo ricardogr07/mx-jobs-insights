@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from mexico_linkedin_jobs_portfolio.config import SourceMode, UpstreamWorkspaceConfig
+from mexico_linkedin_jobs_portfolio.config.upstream import MSSQL_URL_ENV
 from mexico_linkedin_jobs_portfolio.models import WorkspaceValidationResult
 
 BranchProbe = Callable[[Path, str], bool | None]
@@ -42,6 +44,7 @@ class LocalUpstreamWorkspaceProvider:
         )
         dated_export_directories = discover_dated_export_directories(exports_root)
         exports_available = latest_exports_available or bool(dated_export_directories)
+        mssql_available = bool(os.environ.get(MSSQL_URL_ENV))
         has_git_metadata = (root / ".git").exists()
         preferred_ref_available = (
             self._branch_probe(root, workspace.preferred_ref) if has_git_metadata else None
@@ -51,6 +54,7 @@ class LocalUpstreamWorkspaceProvider:
             workspace.source_mode,
             sqlite_available=sqlite_available,
             exports_available=exports_available,
+            mssql_available=mssql_available,
         )
 
         notes: list[str] = []
@@ -106,6 +110,8 @@ class LocalUpstreamWorkspaceProvider:
                 errors.append(
                     f"Requested SQLite source is not available at {workspace.sqlite_path}."
                 )
+            elif workspace.source_mode == "mssql":
+                errors.append(f"Requested mssql source has no {MSSQL_URL_ENV} set.")
             else:
                 errors.append(f"Requested CSV source is not available under {exports_root}.")
 
@@ -117,6 +123,7 @@ class LocalUpstreamWorkspaceProvider:
             sqlite_available=sqlite_available,
             exports_available=exports_available,
             latest_exports_available=latest_exports_available,
+            mssql_available=mssql_available,
             dated_export_directories=dated_export_directories,
             preferred_ref=workspace.preferred_ref,
             preferred_ref_available=preferred_ref_available,
@@ -132,8 +139,13 @@ def resolve_source_mode(
     *,
     sqlite_available: bool,
     exports_available: bool,
+    mssql_available: bool = False,
 ) -> SourceMode | None:
-    """Resolve the effective source mode against the available workspace inputs."""
+    """Resolve the effective source mode against the available workspace inputs.
+
+    Auto mode only ever resolves to sqlite or csv: those are the local dev and fixture
+    paths. mssql is a production/infra decision and must be requested explicitly.
+    """
 
     if requested_source_mode == "auto":
         if sqlite_available:
@@ -143,6 +155,8 @@ def resolve_source_mode(
         return None
     if requested_source_mode == "sqlite":
         return "sqlite" if sqlite_available else None
+    if requested_source_mode == "mssql":
+        return "mssql" if mssql_available else None
     return "csv" if exports_available else None
 
 
