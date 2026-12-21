@@ -1,0 +1,56 @@
+# Stand-in for a `terraform plan`/apply dry run against a local kind cluster.
+# kind is not available in this sandbox, so this reproduces the same workload
+# shape (SQL Server image, persistent volume, named service, admin login plus
+# a least-privilege read-only app login) to prove the schema/login logic
+# sound outside real Terraform/k8s. See internal/development/homelab-sql.md.
+#
+# Usage:
+#   MSSQL_SA_PASSWORD=... APP_LOGIN_PASSWORD=... READONLY_LOGIN_PASSWORD=... \
+#     docker compose -f infra/terraform/poc/docker-compose.yml up -d
+#   docker compose -f infra/terraform/poc/docker-compose.yml run --rm provision-logins
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD}", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  provision-logins:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      mssql:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD}"
+      APP_LOGIN_PASSWORD: "${APP_LOGIN_PASSWORD:?set APP_LOGIN_PASSWORD}"
+      READONLY_LOGIN_PASSWORD: "${READONLY_LOGIN_PASSWORD:?set READONLY_LOGIN_PASSWORD}"
+    entrypoint: ["/bin/bash", "-c"]
+    # CREATE DATABASE must be the only statement in its batch, so it runs as
+    # its own sqlcmd call; the login/user/grant statements run as a second
+    # batch scoped to that database with -d (no USE/GO needed either way).
+    command:
+      - >-
+        /opt/mssql-tools18/bin/sqlcmd -C -S mssql -U sa -P "$MSSQL_SA_PASSWORD" -Q
+        "IF DB_ID('linkedin_jobs') IS NULL CREATE DATABASE [linkedin_jobs];" &&
+        /opt/mssql-tools18/bin/sqlcmd -C -S mssql -U sa -P "$MSSQL_SA_PASSWORD" -d linkedin_jobs -Q
+        "IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'mx_jobs_app') CREATE LOGIN [mx_jobs_app] WITH PASSWORD = '$APP_LOGIN_PASSWORD';
+        IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'mx_jobs_app') CREATE USER [mx_jobs_app] FOR LOGIN [mx_jobs_app];
+        ALTER ROLE db_datareader ADD MEMBER [mx_jobs_app];
+        ALTER ROLE db_datawriter ADD MEMBER [mx_jobs_app];
+        ALTER ROLE db_ddladmin ADD MEMBER [mx_jobs_app];
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'mx_jobs_readonly') CREATE LOGIN [mx_jobs_readonly] WITH PASSWORD = '$READONLY_LOGIN_PASSWORD';
+        IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'mx_jobs_readonly') CREATE USER [mx_jobs_readonly] FOR LOGIN [mx_jobs_readonly];
+        ALTER ROLE db_datareader ADD MEMBER [mx_jobs_readonly];"
+
+volumes:
+  mssql-data:

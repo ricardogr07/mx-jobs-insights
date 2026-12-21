@@ -12,6 +12,7 @@ This directory contains operator guidance, implementation notes, policies, and C
 - [Source Data Contract](development/source-data-contract.md)
 - [Public Data Policy](development/public-data-policy.md)
 - [Presentation Policy](development/presentation-policy.md)
+- [Homelab SQL Infrastructure](development/homelab-sql.md)
 
 ## Codex Guidance
 - [Codex Overview](codex/index.md)
