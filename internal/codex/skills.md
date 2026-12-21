@@ -29,6 +29,6 @@ This page documents the Codex skills currently observed in this environment and 
 ## Proposed Responsibilities
 - map requests to the current roadmap and active surfaces
 - remind the agent about review-before-commit rules
-- recommend safe subagent partitioning for ingestion, reporting, site, automation, or cloud work
+- recommend safe subagent partitioning for ingestion, reporting, site, or automation work
 - keep the upstream data-branch contract explicit while the repo evolves
 - align implementation steps with the current roadmap and validation gate

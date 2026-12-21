@@ -19,7 +19,7 @@ COPY scripts ./scripts
 COPY configs ./configs
 
 RUN python -m pip install --upgrade pip \
-    && python -m pip install .[cloud,docs]
+    && python -m pip install .[docs]
 
 USER appuser
 

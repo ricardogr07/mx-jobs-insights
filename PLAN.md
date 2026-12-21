@@ -2,7 +2,7 @@
 
 ## Summary
 
-`mx-jobs-insights` turns `LinkedInWebScraper` Mexico job data into curated analytics, bilingual report artifacts, a public MkDocs site, and local/cloud automation paths.
+`mx-jobs-insights` turns `LinkedInWebScraper` Mexico job data into curated analytics, bilingual report artifacts, a public MkDocs site, and local/GitHub automation paths.
 
 This file tracks the current architecture, the active cleanup backlog, and the next product-facing roadmap items. Detailed phase-by-phase implementation history now lives in [`internal/roadmap-history.md`](internal/roadmap-history.md).
 
@@ -12,12 +12,11 @@ This file tracks the current architecture, the active cleanup backlog, and the n
 - `curate`: read the upstream workspace, normalize the canonical model, and persist DuckDB plus Parquet outputs.
 - `report`: compute closed weekly or monthly metrics, render bilingual Markdown and HTML, write the public CSV, and summarize the run.
 - `site`: materialize the public MkDocs source from completed report artifacts.
-- `pipeline`: orchestrate `curate`, `report`, `site`, docs validation, and optional cloud delivery.
+- `pipeline`: orchestrate `curate`, `report`, `site`, and docs validation.
 
 ### Delivery Surfaces
 - GitHub Actions quality gate for lint, tests, docs, and package build.
 - GitHub Pages publication from artifact-based site builds.
-- Optional container, GCS, BigQuery, Terraform, and Cloud Run delivery paths.
 
 ### Public Data Boundary
 - Public pages and downloads are derived from curated report artifacts, not direct raw-source reads.
@@ -38,13 +37,12 @@ This cleanup pass keeps the current runtime behavior intact while making the rep
 
 ### Near Term
 - tighten repo consistency after the cleanup pass
-- keep CI, Pages publication, and cloud release paths green from `main`
+- keep CI and Pages publication paths green from `main`
 - expand fixture-backed coverage where cleanup uncovers weak contracts
 
 ### Product Follow-Ups
 - improve report depth and period coverage with larger real-world upstream data slices
-- add stronger operator runbooks for release and cloud recovery flows
-- harden cloud deployment promotion and observability once the current delivery path is stable
+- add stronger operator runbooks for release and recovery flows
 
 ## Completed Milestones
 
@@ -53,7 +51,6 @@ This cleanup pass keeps the current runtime behavior intact while making the rep
 - bilingual weekly and monthly report generation with public CSV output
 - public MkDocs site generation and local Streamlit exploration
 - GitHub-native publication workflow and CI quality gate
-- container, cloud mirror, warehouse export, and Terraform foundation
 
 ## Working Rules
 

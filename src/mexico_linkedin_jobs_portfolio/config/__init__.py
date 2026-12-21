@@ -1,14 +1,5 @@
-"""Configuration models for upstream workspace discovery, reporting, automation, and cloud delivery."""
+"""Configuration models for upstream workspace discovery, reporting, and automation."""
 
-from mexico_linkedin_jobs_portfolio.config.cloud import (
-    BIGQUERY_PRIVATE_DATASET_ENV,
-    BIGQUERY_PUBLIC_DATASET_ENV,
-    GCP_REGION_ENV,
-    GCS_BUCKET_ENV,
-    GCS_PREFIX_ENV,
-    GOOGLE_CLOUD_PROJECT_ENV,
-    CloudEnvironmentConfig,
-)
 from mexico_linkedin_jobs_portfolio.config.curated import CuratedStorageConfig
 from mexico_linkedin_jobs_portfolio.config.pipeline import (
     PIPELINE_CADENCES,
@@ -52,8 +43,6 @@ __all__ = [
     "ANTHROPIC_API_KEY_ENV",
     "ANTHROPIC_BASE_URL_ENV",
     "ANTHROPIC_MODEL_ENV",
-    "BIGQUERY_PRIVATE_DATASET_ENV",
-    "BIGQUERY_PUBLIC_DATASET_ENV",
     "DEFAULT_ANTHROPIC_BASE_URL",
     "DEFAULT_LLM_PROVIDER",
     "DEFAULT_OPENAI_BASE_URL",
@@ -61,12 +50,7 @@ __all__ = [
     "LLM_PROVIDERS",
     "LLMProvider",
     "CuratedStorageConfig",
-    "CloudEnvironmentConfig",
     "DEFAULT_UPSTREAM_REPO_URL",
-    "GCP_REGION_ENV",
-    "GCS_BUCKET_ENV",
-    "GCS_PREFIX_ENV",
-    "GOOGLE_CLOUD_PROJECT_ENV",
     "OPENAI_API_KEY_ENV",
     "OPENAI_BASE_URL_ENV",
     "OPENAI_MODEL_ENV",

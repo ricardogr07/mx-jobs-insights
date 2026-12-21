@@ -42,13 +42,6 @@ Use subagents to parallelize bounded work, not to outsource integration decision
 - `automation_validation`: workflow assertions, automation docs, command-catalog updates, and runtime-secret guidance.
 - `automation_release`: release workflows, deployment contracts, and publication automation.
 
-### Cloud Delivery
-- `container_runtime`: container image, deployment-neutral pipeline entrypoint, and cloud runtime packaging.
-- `cloud_artifact_sync`: GCS object layout, sync safety, and cloud artifact publication contracts.
-- `warehouse_exports`: BigQuery export contracts and public/private dataset boundaries.
-- `terraform_foundation`: Terraform roots, GCP resource layout, IAM, and environment wiring.
-- `cloud_release_validation`: cloud release docs, runbooks, and validation coverage.
-
 ## Delegation Guidance
 - Split work by domain and file ownership, not by "research first, code later" when the write scope is already clear.
 - Keep workflow files separate from orchestration code, and keep docs/test lanes separate from behavior changes whenever possible.

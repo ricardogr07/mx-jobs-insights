@@ -1,4 +1,4 @@
-"""Automation pipeline models shared across local, GitHub, and cloud delivery."""
+"""Automation pipeline models shared across local and GitHub delivery."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from mexico_linkedin_jobs_portfolio.config import ReportCadence, ReportLocale, SourceMode
-from mexico_linkedin_jobs_portfolio.models.cloud import BigQueryExportResult, CloudSyncResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,18 +38,12 @@ class PipelineRunSummary:
     report_status: str = "not_run"
     site_status: str = "not_run"
     docs_status: str = "not_run"
-    cloud_storage_status: str = "not_requested"
-    bigquery_status: str = "not_requested"
     publish_ready: bool = False
-    cloud_ready: bool = False
-    cloud_requested: bool = False
     duckdb_path: Path | None = None
     report_run_summary_path: Path | None = None
     site_run_summary_path: Path | None = None
     pipeline_run_summary_path: Path | None = None
     site_output_root: Path | None = None
-    cloud_sync: CloudSyncResult | None = None
-    bigquery_export: BigQueryExportResult | None = None
     status: str = "not_run"
     notes: tuple[str, ...] = ()
 
@@ -82,11 +75,7 @@ class PipelineRunSummary:
             "report_status": self.report_status,
             "site_status": self.site_status,
             "docs_status": self.docs_status,
-            "cloud_storage_status": self.cloud_storage_status,
-            "bigquery_status": self.bigquery_status,
             "publish_ready": self.publish_ready,
-            "cloud_ready": self.cloud_ready,
-            "cloud_requested": self.cloud_requested,
             "duckdb_path": str(self.duckdb_path) if self.duckdb_path is not None else None,
             "report_run_summary_path": (
                 str(self.report_run_summary_path)
@@ -103,12 +92,6 @@ class PipelineRunSummary:
             ),
             "site_output_root": (
                 str(self.site_output_root) if self.site_output_root is not None else None
-            ),
-            "cloud_sync": self.cloud_sync.to_display_dict()
-            if self.cloud_sync is not None
-            else None,
-            "bigquery_export": (
-                self.bigquery_export.to_display_dict() if self.bigquery_export is not None else None
             ),
             "status": self.status,
             "notes": list(self.notes),

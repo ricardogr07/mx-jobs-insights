@@ -11,20 +11,19 @@ This repo turns upstream LinkedIn job snapshots into four durable surfaces:
 - curated DuckDB and Parquet datasets
 - weekly and monthly bilingual report artifacts
 - a public MkDocs site with archives and downloads
-- local, GitHub Actions, and cloud execution paths around the same `pipeline` entrypoint
+- local and GitHub Actions execution paths around the same `pipeline` entrypoint
 
 ## Runtime Surfaces
 
 - `curate`: validate the upstream workspace, normalize canonical records, and write curated storage
 - `report`: build closed-period metrics, render bilingual reports, and export the public CSV
 - `site`: generate the public MkDocs source from completed report artifacts
-- `pipeline`: orchestrate `curate`, `report`, `site`, docs validation, and optional cloud delivery
+- `pipeline`: orchestrate `curate`, `report`, `site`, and docs validation
 
 ## Workflows
 
 - `.github/workflows/ci.yml`: quality gate for Ruff, pytest, strict MkDocs, and package build validation
 - `.github/workflows/publish-portfolio-site.yml`: publish the public site from a workflow-built Pages artifact
-- `.github/workflows/release-cloud-run-job.yml`: build and publish the container image and optionally update the Cloud Run Job definition
 
 ## Local Development
 
@@ -32,12 +31,6 @@ Install the local development toolchain:
 
 ```powershell
 python -m pip install -e ".[dev]"
-```
-
-Install optional cloud clients when validating GCS or BigQuery delivery locally:
-
-```powershell
-python -m pip install -e ".[dev,cloud]"
 ```
 
 Load repo-local report and publication settings before non-dry-run `report` or `pipeline` commands:

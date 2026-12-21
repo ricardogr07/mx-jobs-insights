@@ -26,19 +26,6 @@ def test_public_docs_do_not_reference_internal_paths() -> None:
         assert "internal/" not in text, f"Public doc leaked internal reference: {path}"
 
 
-def test_cloud_workflow_rename_is_consistent() -> None:
-    assert Path(".github/workflows/release-cloud-run-job.yml").is_file()
-    assert not Path(".github/workflows/cloud-release.yml").exists()
-
-    readme_text = Path("README.md").read_text(encoding="utf-8")
-    cloud_doc_text = Path("internal/development/cloud-deployment.md").read_text(encoding="utf-8")
-    workflow_test_text = Path("tests/test_cloud_release_workflow.py").read_text(encoding="utf-8")
-
-    for text in (readme_text, cloud_doc_text, workflow_test_text):
-        assert "release-cloud-run-job.yml" in text
-        assert "cloud-release.yml" not in text
-
-
 def test_internal_markdown_links_resolve() -> None:
     internal_root = Path("internal")
     for markdown_path in internal_root.rglob("*.md"):

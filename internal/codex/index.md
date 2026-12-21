@@ -7,7 +7,7 @@ This section keeps the repo-specific Codex guidance in one place without exposin
 - domain-based subagent roles
 - live commands and workflow entrypoints
 - observed skills and optional integrations
-- operator-facing notes for local, GitHub, and cloud work
+- operator-facing notes for local and GitHub work
 
 ## Source Of Truth
 - current roadmap: `PLAN.md`
