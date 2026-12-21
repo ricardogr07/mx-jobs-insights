@@ -210,6 +210,7 @@ def test_build_narration_request_body_handles_reasoning_model_sampling(tmp_path:
     assert "temperature" not in reasoning_body
     assert standard_body["temperature"] == 0.2
 
+
 def build_sample_metrics(tmp_path: Path):
     curated_root = write_curated_fixture(tmp_path)
     dataset = CuratedDatasetReader().load(CuratedStorageConfig(root=curated_root))
