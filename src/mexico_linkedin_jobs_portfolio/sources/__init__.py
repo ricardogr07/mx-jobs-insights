@@ -1,7 +1,8 @@
-"""Source adapter contracts for SQLite and CSV ingestion paths."""
+"""Source adapter contracts for SQLite, CSV, and mssql ingestion paths."""
 
 from mexico_linkedin_jobs_portfolio.sources.base import SourceAdapter
 from mexico_linkedin_jobs_portfolio.sources.csv import CsvSourceAdapter
+from mexico_linkedin_jobs_portfolio.sources.mssql import MssqlSourceAdapter
 from mexico_linkedin_jobs_portfolio.sources.sqlite import SQLiteSourceAdapter
 from mexico_linkedin_jobs_portfolio.sources.workspace import (
     LocalUpstreamWorkspaceProvider,
@@ -12,6 +13,7 @@ from mexico_linkedin_jobs_portfolio.sources.workspace import (
 __all__ = [
     "CsvSourceAdapter",
     "LocalUpstreamWorkspaceProvider",
+    "MssqlSourceAdapter",
     "SourceAdapter",
     "SQLiteSourceAdapter",
     "UpstreamWorkspaceProvider",

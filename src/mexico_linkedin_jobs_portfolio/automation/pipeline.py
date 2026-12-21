@@ -28,6 +28,7 @@ from mexico_linkedin_jobs_portfolio.reporting import ReportPipeline
 from mexico_linkedin_jobs_portfolio.sources import (
     CsvSourceAdapter,
     LocalUpstreamWorkspaceProvider,
+    MssqlSourceAdapter,
     SQLiteSourceAdapter,
 )
 
@@ -396,6 +397,8 @@ class PipelineOrchestrator:
             return SQLiteSourceAdapter().load(workspace)
         if validation.resolved_source_mode == "csv":
             return CsvSourceAdapter().load(workspace)
+        if validation.resolved_source_mode == "mssql":
+            return MssqlSourceAdapter().load(workspace)
         raise RuntimeError("No resolved source mode is available for pipeline orchestration.")
 
     @staticmethod
