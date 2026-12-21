@@ -35,6 +35,10 @@ cloud = [
   "google-cloud-bigquery>=3.31.0",
   "google-cloud-storage>=2.19.0",
 ]
+mssql = [
+  "SQLAlchemy>=2.0.36",
+  "pyodbc>=5.1.0",
+]
 dev = [
   "build>=1.2.2",
   "mkdocs>=1.6.1",
