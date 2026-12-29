@@ -65,15 +65,40 @@ def narrative_from_dict(payload: dict[str, object]) -> GeneratedNarrative:
 def read_cached_narrative(path: Path, key: str) -> GeneratedNarrative | None:
     """Return the cached narrative at ``path`` when it matches ``key``."""
 
+    return _read_narrative(path, key=key)
+
+
+def read_stale_narrative(path: Path) -> GeneratedNarrative | None:
+    """Return the cached narrative at ``path`` whatever metrics it was written for.
+
+    Only for the provider-outage fallback: the prose describes an earlier shape of this
+    same period, so it is wrong in detail and must never be served as current. The caller
+    is responsible for labelling it and for failing the job afterwards.
+    """
+
+    return _read_narrative(path, key=None)
+
+
+def _read_narrative(path: Path, *, key: str | None) -> GeneratedNarrative | None:
+    """Read one cache file, optionally requiring its metrics hash to match ``key``."""
+
     if not path.is_file():
         return None
     try:
         cached = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return None
-    if not isinstance(cached, dict) or cached.get("metrics_hash") != key:
+    if not isinstance(cached, dict):
         return None
-    return narrative_from_dict(dict(cached["narrative"]))
+    if key is not None and cached.get("metrics_hash") != key:
+        return None
+    narrative = cached.get("narrative")
+    if not isinstance(narrative, dict):
+        return None
+    try:
+        return narrative_from_dict(dict(narrative))
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 @dataclass
@@ -101,16 +126,30 @@ class CachingNarrationClient:
 
         return self.cache_root / metrics.period.cadence / f"{metrics.period.period_id}.json"
 
-    def generate_bilingual_narrative(self, metrics: ReportMetrics) -> GeneratedNarrative:
-        key = metrics_cache_key(metrics)
-        path = self.cache_path(metrics)
-        candidates = [path]
+    def cache_candidates(self, metrics: ReportMetrics) -> list[Path]:
+        """Return every cache file this provider may read for one period, best first."""
+
+        candidates = [self.cache_path(metrics)]
         # Entries written before the provider namespace existed were narrated by the
         # default provider, so only that provider reads through to them. Reading them
         # under any other provider is what this namespace exists to prevent.
         if self.provider == LEGACY_CACHE_PROVIDER:
             candidates.append(self.legacy_cache_path(metrics))
-        for candidate in candidates:
+        return candidates
+
+    def read_stale(self, metrics: ReportMetrics) -> GeneratedNarrative | None:
+        """Return this period's cached narrative ignoring the metrics hash, or None."""
+
+        for candidate in self.cache_candidates(metrics):
+            stale = read_stale_narrative(candidate)
+            if stale is not None:
+                return stale
+        return None
+
+    def generate_bilingual_narrative(self, metrics: ReportMetrics) -> GeneratedNarrative:
+        key = metrics_cache_key(metrics)
+        path = self.cache_path(metrics)
+        for candidate in self.cache_candidates(metrics):
             cached = read_cached_narrative(candidate, key)
             if cached is not None:
                 self.hits += 1

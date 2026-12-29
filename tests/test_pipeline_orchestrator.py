@@ -140,6 +140,7 @@ def test_pipeline_non_dry_run_reuses_fixture_backed_flows(
     assert summary.workspace_status == "workspace_valid"
     assert summary.curate_status == "curation_written"
     assert summary.report_status == "report_written"
+    assert summary.narration_status == "generated"
     assert summary.site_status == "site_written"
     assert summary.docs_status == "mkdocs_build_passed"
     assert summary.resolved_source_mode == "sqlite"
@@ -191,3 +192,61 @@ def test_pipeline_non_dry_run_fails_closed_when_report_runtime_env_missing(
     assert "OPENAI_API_KEY" in "\n".join(summary.notes)
     assert "MX_JOBS_OPENAI_MODEL" in "\n".join(summary.notes)
     assert "MX_JOBS_PUBLIC_KEY_SALT" in "\n".join(summary.notes)
+
+
+def test_pipeline_publishes_and_reports_stale_narration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A provider outage mid-archive still publishes, and the run summary says so.
+
+    This is the contract the workflow depends on: the orchestrator exits 0 so the Pages
+    deploy runs, and writes narration_status="stale" into the run summary, which the
+    "Fail a stale narration" step reads back to fail the job afterwards.
+    """
+
+    config, _ = _build_config(
+        tmp_path,
+        cadence="monthly",
+        as_of_date=date(2026, 4, 1),
+        dry_run=False,
+    )
+
+    # Narrate the whole archive once so every period has a cache entry, then invalidate
+    # the hashes so a second run must call the provider again for each period.
+    monkeypatch.setattr(PipelineOrchestrator, "_finalize", staticmethod(_safe_finalize))
+    first_summary, first_exit = PipelineOrchestrator(
+        report_pipeline=ReportPipeline(narration_client=StubNarrationClient()),
+        docs_builder=RecordingDocsBuilder(),
+    ).run(config)
+    assert first_exit == 0
+    assert first_summary.narration_status == "generated"
+
+    cache_files = sorted(config.narrative_cache_root_resolved.rglob("*.json"))
+    assert cache_files, "the first run wrote no narrative cache entries"
+    for path in cache_files:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+        cached["metrics_hash"] = "stale-hash-that-cannot-match"
+        path.write_text(json.dumps(cached, indent=2, sort_keys=True), encoding="utf-8")
+
+    class _Refusing:
+        def generate_bilingual_narrative(self, metrics):
+            raise RuntimeError("credit balance is too low")
+
+    summary, exit_code = PipelineOrchestrator(
+        report_pipeline=ReportPipeline(narration_client=_Refusing()),
+        docs_builder=RecordingDocsBuilder(),
+    ).run(config)
+
+    assert exit_code == 0, "a stale narration must still publish"
+    assert summary.status == "pipeline_written"
+    assert summary.publish_ready is True
+    assert summary.narration_status == "stale"
+    assert summary.site_status == "site_written"
+
+    notes = "\n".join(summary.notes)
+    assert "Published with stale narration" in notes
+    assert "monthly 2026-03" in notes, "the note must name which periods went stale"
+
+    assert summary.pipeline_run_summary_path is not None
+    persisted = json.loads(summary.pipeline_run_summary_path.read_text(encoding="utf-8"))
+    assert persisted["narration_status"] == "stale"

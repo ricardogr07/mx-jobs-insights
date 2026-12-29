@@ -36,6 +36,9 @@ class PipelineRunSummary:
     workspace_status: str = "not_run"
     curate_status: str = "not_run"
     report_status: str = "not_run"
+    narration_status: str = "not_run"
+    """Worst narration outcome across the regenerated archive: "stale" means at least one
+    period published prose the provider could not refresh, so the run publishes then fails."""
     site_status: str = "not_run"
     docs_status: str = "not_run"
     publish_ready: bool = False
@@ -73,6 +76,7 @@ class PipelineRunSummary:
             "workspace_status": self.workspace_status,
             "curate_status": self.curate_status,
             "report_status": self.report_status,
+            "narration_status": self.narration_status,
             "site_status": self.site_status,
             "docs_status": self.docs_status,
             "publish_ready": self.publish_ready,
