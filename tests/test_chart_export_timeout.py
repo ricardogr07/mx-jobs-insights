@@ -46,17 +46,19 @@ def test_export_handles_missing_plotly_and_none_figure() -> None:
 
 
 def test_one_timeout_disables_further_exports() -> None:
-    """A report renders 16 charts; a wedged backend must cost one timeout, not 16."""
-    first_started = time.monotonic()
-    charts.figure_to_base64_png(_figure(), timeout_seconds=5)
-    first_elapsed = time.monotonic() - first_started
+    """A report renders 16 charts; a wedged backend must cost one timeout, not 16.
 
-    if first_elapsed < 5:
-        pytest.skip("a working browser is present, so nothing was ever wedged")
+    The wedge is set directly rather than provoked by a real timeout. Branching on
+    how long the first export took made this test depend on whether the runner had
+    a working Chrome: a runner that has one returns a real PNG, which is not "no
+    image", and the assertion failed on a healthy backend. The contract being
+    pinned is what happens *after* the wedge is recorded, so record it.
+    """
+    charts._mark_export_backend_wedged()
 
-    second_started = time.monotonic()
+    started = time.monotonic()
     assert charts.figure_to_base64_png(_figure(), timeout_seconds=5) == ""
-    assert time.monotonic() - second_started < 1, "second export paid the timeout again"
+    assert time.monotonic() - started < 1, "a wedged backend paid the timeout again"
 
 
 def test_timeout_is_configurable_via_env(monkeypatch: pytest.MonkeyPatch) -> None:
