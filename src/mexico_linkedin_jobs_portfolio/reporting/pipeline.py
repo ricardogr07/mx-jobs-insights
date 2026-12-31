@@ -149,20 +149,40 @@ class ReportPipeline:
                 cache_root=config.narrative_cache_root,
                 provider=config.llm_provider,
             )
+        narration_status = "generated"
         try:
             narrative = narration_client.generate_bilingual_narrative(metrics_result.metrics)
         except Exception as exc:
+            # A provider outage must not take the published site down with it. Everything
+            # except the prose computed successfully, so fall back to this period's cached
+            # narrative even though its metrics hash no longer matches, publish, and let the
+            # caller fail the job afterwards. Without a cached narrative there is nothing to
+            # publish, so the hard failure stands.
             notes.append(str(exc))
-            return (
-                self._build_summary(
-                    config,
-                    metrics_result.metrics,
-                    public_row_count=len(metrics_result.latest_jobs),
-                    narration_status="failed",
-                    status="report_narration_failed",
-                    notes=tuple(notes),
-                ),
-                1,
+            stale = (
+                narration_client.read_stale(metrics_result.metrics)
+                if isinstance(narration_client, CachingNarrationClient)
+                else None
+            )
+            if stale is None:
+                return (
+                    self._build_summary(
+                        config,
+                        metrics_result.metrics,
+                        public_row_count=len(metrics_result.latest_jobs),
+                        narration_status="failed",
+                        status="report_narration_failed",
+                        notes=tuple(notes),
+                    ),
+                    1,
+                )
+            narrative = stale
+            narration_status = "stale"
+            notes.append(
+                f"Narration provider unavailable; reused the cached narrative for "
+                f"{metrics_result.metrics.period.cadence} period "
+                f"{metrics_result.metrics.period.period_id}, which was written for an "
+                f"earlier shape of this period."
             )
 
         public_rows = build_public_job_records(
@@ -176,7 +196,7 @@ class ReportPipeline:
             config,
             metrics_result.metrics,
             public_row_count=len(public_rows),
-            narration_status="generated",
+            narration_status=narration_status,
             status="report_written",
             notes=tuple(notes),
             artifacts=artifacts,

@@ -198,8 +198,8 @@ class PipelineOrchestrator:
         write_result = DuckDBCuratedStore(config.curated_storage).persist_batch(batch)
         notes.append(f"Wrote curated outputs to {write_result.duckdb_path}.")
 
-        report_summary, report_exit_code, archive_notes = self._regenerate_archive(
-            config, observations, primary_period=period
+        report_summary, report_exit_code, archive_notes, narration_status = (
+            self._regenerate_archive(config, observations, primary_period=period)
         )
         notes.extend(archive_notes)
         if report_exit_code != 0:
@@ -210,6 +210,7 @@ class PipelineOrchestrator:
                 workspace_status=validation.status,
                 curate_status="curation_written",
                 report_status=report_summary.status,
+                narration_status=narration_status,
                 source_run_count=write_result.source_run_count,
                 observation_count=adapter_summary.observation_count,
                 job_count=report_summary.job_count,
@@ -238,6 +239,7 @@ class PipelineOrchestrator:
                 workspace_status=validation.status,
                 curate_status="curation_written",
                 report_status=report_summary.status,
+                narration_status=narration_status,
                 site_status=site_summary.status,
                 source_run_count=write_result.source_run_count,
                 observation_count=report_summary.observation_count,
@@ -263,6 +265,7 @@ class PipelineOrchestrator:
                 workspace_status=validation.status,
                 curate_status="curation_written",
                 report_status=report_summary.status,
+                narration_status=narration_status,
                 site_status=site_summary.status,
                 docs_status=docs_status,
                 source_run_count=write_result.source_run_count,
@@ -285,6 +288,7 @@ class PipelineOrchestrator:
             workspace_status=validation.status,
             curate_status="curation_written",
             report_status=report_summary.status,
+            narration_status=narration_status,
             site_status=site_summary.status,
             docs_status=docs_status,
             source_run_count=write_result.source_run_count,
@@ -307,7 +311,7 @@ class PipelineOrchestrator:
         observations: list,
         *,
         primary_period,
-    ) -> tuple[ReportRunSummary, int, list[str]]:
+    ) -> tuple[ReportRunSummary, int, list[str], str]:
         """Regenerate every closed weekly and monthly period into the report root.
 
         The published archive is rebuilt from source on every run and can never be
@@ -321,6 +325,7 @@ class PipelineOrchestrator:
         counts = {"weekly": 0, "monthly": 0}
         notes: list[str] = []
         primary_summary: ReportRunSummary | None = None
+        stale_periods: list[str] = []
 
         for cadence in ("weekly", "monthly"):
             for window in enumerate_closed_periods(cadence, first_date, config.as_of_date):
@@ -336,7 +341,9 @@ class PipelineOrchestrator:
                         f"{period_summary.status}."
                     )
                     notes.extend(period_summary.notes)
-                    return period_summary, 1, notes
+                    return period_summary, 1, notes, "failed"
+                if period_summary.narration_status == "stale":
+                    stale_periods.append(f"{cadence} {window.period_id}")
                 counts[cadence] += 1
                 if (
                     cadence == primary_period.cadence
@@ -348,13 +355,20 @@ class PipelineOrchestrator:
             primary_summary, primary_exit_code = self.report_pipeline.run(config.report_config)
             if primary_exit_code != 0:
                 notes.extend(primary_summary.notes)
-                return primary_summary, 1, notes
+                return primary_summary, 1, notes, "failed"
+            if primary_summary.narration_status == "stale":
+                stale_periods.append(f"{primary_summary.cadence} {primary_summary.period_id}")
 
         notes.append(
             f"Rebuilt the full archive from {first_date.isoformat()}: "
             f"{counts['weekly']} weekly and {counts['monthly']} monthly period report(s)."
         )
-        return primary_summary, 0, notes
+        if stale_periods:
+            notes.append(
+                f"Published with stale narration for {len(stale_periods)} period(s): "
+                f"{', '.join(stale_periods)}."
+            )
+        return primary_summary, 0, notes, ("stale" if stale_periods else "generated")
 
     def _project_docs_root(self) -> Path:
         builder_root = getattr(self.docs_builder, "project_root", Path.cwd())
@@ -412,6 +426,7 @@ class PipelineOrchestrator:
         notes: tuple[str, ...],
         curate_status: str = "not_run",
         report_status: str = "not_run",
+        narration_status: str = "not_run",
         site_status: str = "not_run",
         docs_status: str = "not_run",
         source_run_count: int = 0,
@@ -447,6 +462,7 @@ class PipelineOrchestrator:
             workspace_status=workspace_status,
             curate_status=curate_status,
             report_status=report_status,
+            narration_status=narration_status,
             site_status=site_status,
             docs_status=docs_status,
             publish_ready=publish_ready,

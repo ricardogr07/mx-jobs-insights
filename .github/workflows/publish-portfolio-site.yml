@@ -155,6 +155,61 @@ jobs:
           echo "Narration provider: ${provider}"
           echo "Narration model: ${model}"
           echo "Narration base URL configured: $([[ -n "${MX_JOBS_OPENAI_BASE_URL:-}${MX_JOBS_ANTHROPIC_BASE_URL:-}" ]] && echo yes || echo no)"
+
+          # A non-empty key is not a usable key: run 52409232497 burned 8 minutes computing
+          # everything before the provider refused on a billing error. One token costs a
+          # fraction of a cent and says so in seconds instead.
+          #
+          # The probe warns, it does not fail the job. It fires on exactly the condition the
+          # cached-narrative fallback exists for, so exiting here would skip the fallback and
+          # the deploy and leave the site stale: the outcome this workflow is meant to avoid.
+          # The endpoints and base URLs mirror the real clients (anthropic_narration.py:79 and
+          # openai_narration.py:92), which append to a base URL that already ends in /v1.
+          probe_base=""
+          case "${provider}" in
+            openai) probe_base="${MX_JOBS_OPENAI_BASE_URL:-https://api.openai.com/v1}" ;;
+            anthropic) probe_base="${MX_JOBS_ANTHROPIC_BASE_URL:-https://api.anthropic.com/v1}" ;;
+          esac
+
+          if [[ "${probe_base}" == mock://* ]]; then
+            # The clients short-circuit a mock:// base URL before any network call, so there
+            # is nothing to probe and curl cannot resolve the scheme.
+            echo "Narration provider probe: skipped for the mock base URL."
+          else
+            status=000
+            case "${provider}" in
+              openai)
+                status="$(curl -sS --connect-timeout 10 --max-time 30 \
+                  -o /tmp/preflight.json -w '%{http_code}' \
+                  "${probe_base%/}/responses" \
+                  -H "Authorization: Bearer ${OPENAI_API_KEY}" \
+                  -H 'Content-Type: application/json' \
+                  --data "$(jq -nc --arg model "${model}" \
+                    '{model: $model, max_output_tokens: 16, input: "ok"}')")" || true
+                ;;
+              anthropic)
+                status="$(curl -sS --connect-timeout 10 --max-time 30 \
+                  -o /tmp/preflight.json -w '%{http_code}' \
+                  "${probe_base%/}/messages" \
+                  -H "x-api-key: ${ANTHROPIC_API_KEY}" \
+                  -H 'anthropic-version: 2023-06-01' \
+                  -H 'Content-Type: application/json' \
+                  --data "$(jq -nc --arg model "${model}" \
+                    '{model: $model, max_tokens: 1, messages: [{role: "user", content: "ok"}]}')")" || true
+                ;;
+            esac
+
+            if [[ "${status}" == "200" ]]; then
+              echo "Narration provider probe: HTTP 200"
+            else
+              echo "::warning::The ${provider} narration provider refused a one-token probe with HTTP ${status}. The pipeline will fall back to the cached narrative where one exists."
+              # The body names the cause (billing, auth, model) and carries no secret: the key
+              # is only ever sent in a header.
+              jq -r '.error.message // .error.type // "no error message in response"' /tmp/preflight.json 2>/dev/null \
+                || head -c 500 /tmp/preflight.json
+              echo
+            fi
+          fi
       - name: Run pipeline orchestration
         id: run_pipeline
         shell: bash
@@ -175,7 +230,16 @@ jobs:
           if [[ -n "${PIPELINE_AS_OF_DATE:-}" ]]; then
             args+=(--as-of "${PIPELINE_AS_OF_DATE}")
           fi
-          python -m mexico_linkedin_jobs_portfolio.interfaces.cli.main "${args[@]}"
+          # The pipeline exits 0 on a stale narration so the deploy still runs. The run
+          # summary is the only place that says so, so read it back for the later steps.
+          # Read it even when the CLI failed, under `set -e`, or a hard narration failure
+          # would hide its own status behind a generic pipeline failure.
+          cli_status=0
+          python -m mexico_linkedin_jobs_portfolio.interfaces.cli.main "${args[@]}" || cli_status=$?
+          narration_status="$(python -c "import json,pathlib,sys; p=pathlib.Path('artifacts/pipeline/run_summary.json'); print(json.loads(p.read_text(encoding='utf-8')).get('narration_status','unknown') if p.is_file() else 'unknown')")"
+          echo "NARRATION_STATUS=${narration_status}" >> "$GITHUB_ENV"
+          echo "Narration status: ${narration_status}"
+          exit "${cli_status}"
 
       - name: Prepare diagnostic artifacts
         id: prepare_diagnostics
@@ -236,8 +300,27 @@ jobs:
             echo "- As of date: \`${as_of_date}\`"
             echo "- Deploy requested: \`${deploy_requested}\`"
             echo "- Pipeline: \`${{ steps.run_pipeline.outcome }}\`"
+            echo "- Narration: \`${NARRATION_STATUS:-unknown}\`"
             echo "- Diagnostics artifact: \`${{ steps.upload_diagnostics.outcome }}\`"
             echo "- Pages artifact: \`${{ steps.upload_pages_artifact.outcome }}\`"
             echo "- Pages deploy: \`${{ steps.deploy_pages.outcome }}\`"
             echo "- Public site: [mx-jobs-insights](${PAGES_URL})"
+            if [[ "${NARRATION_STATUS:-}" == "stale" ]]; then
+              echo
+              echo "> The narration provider was unavailable. The site published with the"
+              echo "> cached narrative for this period, which describes an earlier shape of"
+              echo "> the data. This run is failed deliberately so the lapse is not silent."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Deferred on purpose, mirroring "Fail an incomplete collection" in
+      # LinkedInWebScraper's daily-scrape.yml: the site publishes first so a provider
+      # outage cannot take it offline-stale, then the run goes red so the lapse is seen.
+      - name: Fail a stale narration
+        if: always() && env.NARRATION_STATUS == 'stale'
+        shell: bash
+        run: |
+          echo "::error::The site published with a stale cached narrative because the"\
+            "narration provider was unavailable. Check the provider credit balance and"\
+            "re-run this workflow to refresh the prose."
+          exit 1
